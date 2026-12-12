@@ -140,6 +140,26 @@ object Markdown {
     }
 
     /**
+     * After [continueList] added a list marker at [at] in [typed] (the text as typed), a keyboard
+     * may send its next edit based on [typed] without the marker, because it hadn't caught up.
+     * If [new] is such an edit (the same text around [at], with anything inserted there), this
+     * puts the marker back and returns the text and cursor; otherwise null.
+     */
+    fun reapplyMarker(typed: String, at: Int, marker: String, new: String, cursor: Int): Pair<String, Int>? {
+        if (at < 0 || at > typed.length || new.length < typed.length) return null
+        val before = typed.substring(0, at)
+        val after = typed.substring(at)
+        if (!new.startsWith(before) || !new.endsWith(after)) return null
+        // Already has the marker: nothing to put back.
+        if (new.startsWith(marker, at)) return null
+        // Part of the marker: the person is deleting it, so leave it to them.
+        val inserted = new.substring(at, new.length - after.length)
+        if (inserted.isNotEmpty() && marker.startsWith(inserted)) return null
+        val text = before + marker + new.substring(at)
+        return text to (if (cursor >= at) cursor + marker.length else cursor)
+    }
+
+    /**
      * Gives the line under the cursor the list marker [prefix] ("[ ] ", "- ", "1. ", "# "), or takes it
      * away if it already has it. Returns the new text and cursor.
      */

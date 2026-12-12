@@ -24,7 +24,6 @@ PY
     adb shell wm size || true
   fi
   adb logcat -d > "$OUT/logcat.txt" || true
-  echo "Editor edits:"; grep "DaybookEdit" "$OUT/logcat.txt" | tail -25 || true
   echo "Crashes and errors from the app:"
   grep -A 40 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -80 || true
   exit 1

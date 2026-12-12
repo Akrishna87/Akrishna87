@@ -59,6 +59,14 @@ class MarkdownTest {
         assertEquals("- a\n" to 4, Markdown.continueList("- a\n- ", "- a\n- \n", 7))
         // The keyboard sent the last word and the enter in one go.
         assertEquals("[ ] Review budget\n[ ] " to 22, Markdown.continueList("[ ] Review bud", "[ ] Review budget\n", 18))
+        // A keyboard edit based on the text before the marker was added gets the marker back.
+        val typed = "[ ] milk\n"
+        assertEquals("[ ] milk\n[ ] eggs" to 17, Markdown.reapplyMarker(typed, 9, "[ ] ", "[ ] milk\neggs", 13))
+        assertEquals("[ ] milk\n[ ] " to 13, Markdown.reapplyMarker(typed, 9, "[ ] ", "[ ] milk\n", 9))
+        assertNull(Markdown.reapplyMarker(typed, 9, "[ ] ", "[ ] milk\n[ ] eggs", 17))
+        assertNull(Markdown.reapplyMarker(typed, 9, "[ ] ", "something else", 3))
+        // Backspacing over the new marker isn't undone.
+        assertNull(Markdown.reapplyMarker(typed, 9, "[ ] ", "[ ] milk\n[ ]", 12))
         // Plain lines and other edits are left alone.
         assertNull(Markdown.continueList("plain", "plain\n", 6))
         assertNull(Markdown.continueList("- a", "- ab", 4))

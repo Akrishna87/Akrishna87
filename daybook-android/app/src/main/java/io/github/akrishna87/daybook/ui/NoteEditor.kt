@@ -94,6 +94,8 @@ fun NoteEditorPage(page: Page.NotePage, data: Data) {
         return
     }
     var title by remember(id) { mutableStateOf(TextFieldValue(start.title)) }
+    // The list marker most recently added on enter, in case the keyboard's next edit misses it.
+    var marker by remember(id) { mutableStateOf<Marker?>(null) }
     var body by remember(id) { mutableStateOf(TextFieldValue(start.body)) }
     var notebookId by remember(id) { mutableStateOf(start.notebookId) }
     var tags by remember(id) { mutableStateOf(start.tags) }
@@ -190,8 +192,21 @@ fun NoteEditorPage(page: Page.NotePage, data: Data) {
                     value = body,
                     onChange = { new ->
                         val continued = if (new.selection.collapsed) Markdown.continueList(body.text, new.text, new.selection.start) else null
-                        android.util.Log.d("DaybookEdit", "old=${body.text.replace("\n", "⏎")}| new=${new.text.replace("\n", "⏎")}| sel=${new.selection} comp=${new.composition} -> ${continued != null}")
-                        body = if (continued != null) TextFieldValue(continued.first, TextRange(continued.second)) else new
+                        // A keyboard edit that missed the marker we just added gets it back.
+                        val missed = marker?.let { m -> Markdown.reapplyMarker(m.typed, m.at, m.marker, new.text, new.selection.start) }
+                        body = when {
+                            continued != null -> {
+                                // Remember a marker that was added (not one taken away by ending the list).
+                                val at = new.selection.start
+                                marker = if (continued.second > at) Marker(new.text, at, continued.first.substring(at, continued.second)) else null
+                                TextFieldValue(continued.first, TextRange(continued.second))
+                            }
+                            missed != null -> TextFieldValue(missed.first, TextRange(missed.second))
+                            else -> {
+                                marker = null
+                                new
+                            }
+                        }
                     },
                     placeholder = "Start writing, or use the toolbar for a checklist",
                     description = "Note text",
@@ -381,3 +396,6 @@ private fun TagsDialog(all: List<String>, selected: List<String>, onDone: (List<
     // Labels and tags behave the same; only the mark differs.
     LabelsDialogFor(mark = "#", title = "Tags", newHint = "New tag", all = all, selected = selected, onDone = onDone, onDismiss = onDismiss)
 }
+
+/** A list marker added after [typed] at [at], so a keyboard edit that missed it can get it back. */
+private data class Marker(val typed: String, val at: Int, val marker: String)
