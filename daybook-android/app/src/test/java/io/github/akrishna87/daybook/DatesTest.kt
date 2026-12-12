@@ -166,3 +166,36 @@ class SeriesTest {
         assertEquals(setOf(LocalDate.of(2026, 2, 28), LocalDate.of(2026, 3, 31), LocalDate.of(2026, 4, 30)), cal.keys)
     }
 }
+
+class SeriesFixesTest {
+    private val today = LocalDate.of(2026, 10, 3) // a Saturday
+
+    @Test
+    fun aRepeatMovedOffItsRhythmStillShows() {
+        // Weekly from Monday 5 Oct, but this week's was moved to Wednesday 7 Oct by hand.
+        val bins = Task(title = "Bins", due = LocalDate.of(2026, 10, 7), repeat = Repeat.WEEKLY, repeatStart = LocalDate.of(2026, 10, 5))
+        val cal = Dates.calendar(listOf(bins), today, today.plusDays(14), today)
+        assertEquals(false, cal[LocalDate.of(2026, 10, 7)]?.single()?.projected)
+        assertEquals(true, cal[LocalDate.of(2026, 10, 12)]?.single()?.projected)
+        assertNull(cal[LocalDate.of(2026, 10, 5)])
+    }
+
+    @Test
+    fun movingARepeatMovesTheSeries() {
+        val bins = Task(title = "Bins", due = LocalDate.of(2026, 10, 5), repeat = Repeat.WEEKLY, repeatStart = LocalDate.of(2026, 9, 28), repeatEnd = LocalDate.of(2026, 10, 26))
+        val moved = Dates.moveSeries(bins, LocalDate.of(2026, 10, 7))
+        assertEquals(LocalDate.of(2026, 9, 30), moved.repeatStart)
+        assertEquals(LocalDate.of(2026, 10, 28), moved.repeatEnd)
+        assertEquals(LocalDate.of(2026, 10, 14), Dates.nextOccurrence(moved, today))
+        assertEquals("Week 2 of 5", Dates.seriesLabel(moved, LocalDate.of(2026, 10, 7)))
+        // A task that doesn't repeat just gets the new date.
+        assertEquals(LocalDate.of(2026, 10, 9), Dates.moveSeries(Task(title = "x", due = today), LocalDate.of(2026, 10, 9)).due)
+    }
+
+    @Test
+    fun recordsKeepTheirSeries() {
+        val record = Task(title = "Stretch", done = true, occurrenceLabel = "Day 1", seriesId = "s1")
+        val back = io.github.akrishna87.daybook.model.Task.fromJson(org.json.JSONObject(record.toJson().toString()))
+        assertEquals(record, back)
+    }
+}

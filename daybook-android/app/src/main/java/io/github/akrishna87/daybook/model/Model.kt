@@ -71,6 +71,8 @@ data class Task(
     val repeatEnd: LocalDate? = null,
     /** On the completed record of one repeat: which one it was, like "Week 2 of 6". */
     val occurrenceLabel: String = "",
+    /** On the completed record of one repeat: the repeating task it came from. */
+    val seriesId: String? = null,
     /** Notify at the due time (only for tasks with a time). */
     val reminder: Boolean = true,
     /** Set on subtasks: the task they belong to. */
@@ -94,6 +96,7 @@ data class Task(
         .put("repeatStart", repeatStart?.toString() ?: "")
         .put("repeatEnd", repeatEnd?.toString() ?: "")
         .put("occurrenceLabel", occurrenceLabel)
+        .put("seriesId", seriesId ?: "")
         .put("reminder", reminder)
         .put("parentId", parentId ?: "")
         .put("noteId", noteId ?: "")
@@ -115,6 +118,7 @@ data class Task(
             repeatStart = o.optString("repeatStart").takeIf { it.isNotEmpty() }?.let(LocalDate::parse),
             repeatEnd = o.optString("repeatEnd").takeIf { it.isNotEmpty() }?.let(LocalDate::parse),
             occurrenceLabel = o.optString("occurrenceLabel"),
+            seriesId = o.optString("seriesId").ifEmpty { null },
             reminder = o.optBoolean("reminder", true),
             parentId = o.optString("parentId").ifEmpty { null },
             noteId = o.optString("noteId").ifEmpty { null },

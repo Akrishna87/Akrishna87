@@ -122,10 +122,17 @@ object Store {
                     // Keep a record of this one in Completed, and move the task to its next date.
                     val record = t.copy(
                         id = newId(), repeat = Repeat.NONE, repeatStart = null, repeatEnd = null, reminder = false,
-                        parentId = null, done = true, doneAt = now, createdAt = now, occurrenceLabel = label,
+                        parentId = null, done = true, doneAt = now, createdAt = now, occurrenceLabel = label, seriesId = id,
                     )
                     result = Completion(next, record.id, false)
-                    d.copy(tasks = d.tasks.map { if (it.id == id) t.copy(due = next) else it } + record)
+                    // The next time round starts with its sub-tasks unticked.
+                    d.copy(tasks = d.tasks.map {
+                        when {
+                            it.id == id -> t.copy(due = next)
+                            it.parentId == id && it.done -> it.copy(done = false, doneAt = 0L)
+                            else -> it
+                        }
+                    } + record)
                 }
             } else {
                 d.copy(tasks = d.tasks.map { if (it.id == id || (it.parentId == id && !it.done)) it.copy(done = true, doneAt = now) else it })
@@ -141,8 +148,28 @@ object Store {
         d.copy(tasks = kept + before.filter { t -> kept.none { it.id == t.id } })
     }
 
+    /**
+     * Brings a task back. Unticking the record of one repeat deletes the record and moves its
+     * repeating task back to that date, so that one is still to do.
+     */
     fun uncompleteTask(id: String) = update { d ->
-        d.copy(tasks = d.tasks.map { if (it.id == id) it.copy(done = false, doneAt = 0L) else it })
+        val t = d.task(id) ?: return@update d
+        val series = d.task(t.seriesId)
+        when {
+            t.seriesId != null -> d.copy(tasks = d.tasks.mapNotNull {
+                when {
+                    it.id == id -> null
+                    series != null && it.id == series.id -> {
+                        val back = t.due
+                        if (it.done) it.copy(done = false, doneAt = 0L, occurrenceLabel = "", due = back ?: it.due)
+                        else if (back != null && (it.due == null || back.isBefore(it.due))) it.copy(due = back)
+                        else it
+                    }
+                    else -> it
+                }
+            })
+            else -> d.copy(tasks = d.tasks.map { if (it.id == id) it.copy(done = false, doneAt = 0L, occurrenceLabel = "") else it })
+        }
     }
 
     /** Deletes a task with its subtasks. */

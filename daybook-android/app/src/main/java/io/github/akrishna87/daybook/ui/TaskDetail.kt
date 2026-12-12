@@ -189,7 +189,7 @@ fun TaskDetailPage(id: String, data: Data) {
                 onClear = if (task.due != null) ({ update { it.copy(due = null, time = null, repeat = Repeat.NONE) } }) else null,
             ) {
                 DueMenu(dueMenu, { dueMenu = false }, clock.today, Dates.weekStart(data.settings), onPick = { d ->
-                    update { if (d == null) it.copy(due = null, time = null, repeat = Repeat.NONE) else it.copy(due = d) }
+                    update { if (d == null) it.copy(due = null, time = null, repeat = Repeat.NONE) else Dates.moveSeries(it, d) }
                 }, onPickDate = { pickingDate = true })
             }
             if (task.due != null) {
@@ -308,7 +308,7 @@ fun TaskDetailPage(id: String, data: Data) {
             update { t -> t.copy(repeatEnd = maxOf(d, Dates.seriesStart(t) ?: d)) }
         }, onDismiss = { pickingEnd = false })
     }
-    if (pickingDate) DatePickDialog(task.due, onPick = { d -> update { it.copy(due = d) } }, onDismiss = { pickingDate = false })
+    if (pickingDate) DatePickDialog(task.due, onPick = { d -> update { Dates.moveSeries(it, d) } }, onDismiss = { pickingDate = false })
     if (pickingTime) {
         TimePickDialog(task.time ?: defaultTime(task.due, clock.now), clock.is24Hour, onPick = { t -> update { it.copy(time = t) } }, onDismiss = { pickingTime = false })
     }

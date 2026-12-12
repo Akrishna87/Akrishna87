@@ -111,6 +111,18 @@ object Dates {
         return if (end != null && next.isAfter(end)) null else next
     }
 
+    /**
+     * A repeating task moved to [newDue] by hand: the whole series moves with it, so it carries on
+     * from the new date ("every Monday" moved to a Wednesday becomes every Wednesday).
+     */
+    fun moveSeries(task: Task, newDue: LocalDate): Task {
+        val old = task.due
+        val start = task.repeatStart
+        if (task.repeat == Repeat.NONE || old == null || start == null) return task.copy(due = newDue)
+        val shift = ChronoUnit.DAYS.between(old, newDue)
+        return task.copy(due = newDue, repeatStart = start.plusDays(shift), repeatEnd = task.repeatEnd?.plusDays(shift))
+    }
+
     /** The first date of a repeating task's series. */
     fun seriesStart(task: Task): LocalDate? = if (task.repeat == Repeat.NONE) null else task.repeatStart ?: task.due
 
@@ -203,11 +215,14 @@ object Dates {
             val due = t.due ?: continue
             if (t.done) continue
             // Count repeats from the series' first date, but only show the current one and later.
-            val series = seriesStart(t)?.let { t.copy(due = it) } ?: t
-            for (d in occurrences(series, maxOf(start, due), until)) {
-                val real = d == due
-                if (!real && !d.isAfter(today)) continue
-                out.getOrPut(d) { ArrayList() } += Entry(t, d, !real)
+            // The task's own date always shows, even if it was moved off its rhythm.
+            if (!due.isBefore(start) && due.isBefore(until)) out.getOrPut(due) { ArrayList() } += Entry(t, due, false)
+            if (t.repeat == Repeat.NONE) continue
+            // Later repeats, counted from the series' first date.
+            val series = t.copy(due = seriesStart(t) ?: due)
+            for (d in occurrences(series, maxOf(start, due.plusDays(1)), until)) {
+                if (!d.isAfter(today)) continue
+                out.getOrPut(d) { ArrayList() } += Entry(t, d, true)
             }
         }
         return out.mapValues { (_, list) -> list.sortedWith { a, b -> taskOrder.compare(a.task, b.task) } }
