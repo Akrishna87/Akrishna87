@@ -190,6 +190,7 @@ fun NoteEditorPage(page: Page.NotePage, data: Data) {
                     value = body,
                     onChange = { new ->
                         val continued = if (new.selection.collapsed) Markdown.continueList(body.text, new.text, new.selection.start) else null
+                        android.util.Log.d("DaybookEdit", "old=${body.text.replace("\n", "⏎")}| new=${new.text.replace("\n", "⏎")}| sel=${new.selection} comp=${new.composition} -> ${continued != null}")
                         body = if (continued != null) TextFieldValue(continued.first, TextRange(continued.second)) else new
                     },
                     placeholder = "Start writing, or use the toolbar for a checklist",
