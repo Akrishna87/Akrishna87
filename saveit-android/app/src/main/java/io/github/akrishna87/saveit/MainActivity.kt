@@ -67,7 +67,9 @@ class MainActivity : ComponentActivity() {
 
     /** A link shared from YouTube, Instagram, Facebook… (or opened with SaveIt) starts saving straight away. */
     private fun handleShare(intent: Intent?) {
-        val text = when (intent?.action) {
+        // Reopening SaveIt from Recents after Android closed it hands back the old share: it was saved already.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val text = when (intent.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)
             Intent.ACTION_VIEW -> intent.dataString
             else -> null

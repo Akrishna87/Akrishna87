@@ -65,9 +65,14 @@ object Threads {
     /** Opens a page as a phone browser does, following redirects: where it ended up, and the page. */
     private fun open(address: String): Pair<String, String> = try {
         fetch(address)
+    } catch (e: RefusedException) {
+        throw NoVideoException("Threads didn't show this post (error ${e.code}). It may have been deleted, or need a sign-in.")
     } catch (e: IOException) {
         throw IOException("Couldn't open the Threads post. Check your connection and try again.", e)
     }
+
+    /** Threads answered, but with an error page. */
+    private class RefusedException(val code: Int) : IOException("HTTP $code")
 
     private fun fetch(address: String): Pair<String, String> {
         val connection = URL(address).openConnection() as HttpURLConnection
@@ -76,7 +81,7 @@ object Threads {
             connection.connectTimeout = 15_000
             connection.readTimeout = 20_000
             connection.setRequestProperty("User-Agent", BROWSER)
-            if (connection.responseCode !in 200..299) throw IOException("HTTP ${connection.responseCode}")
+            if (connection.responseCode !in 200..299) throw RefusedException(connection.responseCode)
             val html = connection.inputStream.bufferedReader().use { it.readText() }
             return connection.url.toString() to html
         } finally {

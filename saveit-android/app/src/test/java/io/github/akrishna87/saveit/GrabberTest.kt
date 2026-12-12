@@ -84,6 +84,21 @@ class GrabberTest {
     }
 
     @Test
+    fun tellsAgeRestrictedApartFromTheBotCheck() {
+        val age = Exception("ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users.")
+        assertEquals("This video is age-restricted, so it can't be saved without signing in.", Grabber.explain(age))
+        assertFalse(Grabber.mightBeFixedByUpdate(age))
+    }
+
+    @Test
+    fun explainsAndroidsNoInternetError() {
+        // What Python on Android says when the phone is offline.
+        val offline = Exception("ERROR: [youtube] abc: Unable to download webpage: <urlopen error [Errno 7] No address associated with hostname>")
+        assertEquals("Couldn't reach the internet. Check your connection and try again.", Grabber.explain(offline))
+        assertFalse(Grabber.mightBeFixedByUpdate(offline))
+    }
+
+    @Test
     fun onlyUpdatesForProblemsAnUpdateCouldFix() {
         assertTrue(Grabber.mightBeFixedByUpdate(Exception("ERROR: [youtube] abc: Requested format is not available")))
         assertFalse(Grabber.mightBeFixedByUpdate(Exception("ERROR: [youtube] abc: Private video")))

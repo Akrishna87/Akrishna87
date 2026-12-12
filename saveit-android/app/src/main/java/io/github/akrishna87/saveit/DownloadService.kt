@@ -92,6 +92,19 @@ class DownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * Android 15 allows a data-sync service about 6 hours a day and then calls this; the service
+     * must stop at once or the app is closed with an error. Stop what's running, and say why.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Jobs.active().forEach {
+            Jobs.update(it.id) { job -> job.copy(stage = Stage.Failed, error = "Android paused downloads after hours of work today. Tap ↻ to try again.") }
+            runCatching { Grabber.cancel(it.id) }
+        }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun onDestroy() {
         // Android stopped us: end any yt-dlp still running so it doesn't linger.
         Jobs.active().forEach { Jobs.cancel(it.id) }
@@ -108,9 +121,9 @@ class DownloadService : Service() {
         stopSelf(lastStartId)
     }
 
-    /** Changes a job unless it was cancelled meanwhile. */
+    /** Changes a job unless it was stopped meanwhile (cancelled, or failed by Android's time limit). */
     private fun change(id: String, block: (Job) -> Job) {
-        Jobs.update(id) { if (it.stage == Stage.Cancelled) it else block(it) }
+        Jobs.update(id) { if (!it.stage.active) it else block(it) }
         notifyProgress()
     }
 
@@ -122,18 +135,20 @@ class DownloadService : Service() {
             change(job.id) { it.copy(stage = Stage.Starting) }
             // Threads isn't a yt-dlp site: read the post first (a failure here isn't fixed by updating yt-dlp).
             val infoFile = if (Threads.isPost(job.url)) Threads.infoFile(job.url, dir) else null
+            // Cancel can't interrupt reading the Threads page, so check before starting yt-dlp.
+            if (stopped(job)) return
             val result = try {
                 grab(job, dir, infoFile)
             } catch (e: YoutubeDL.CanceledException) {
                 throw e
             } catch (e: Exception) {
                 // YouTube often changes in ways only a newer yt-dlp can handle: update and try once more.
-                if (Jobs.get(job.id)?.stage == Stage.Cancelled || !Grabber.mightBeFixedByUpdate(e) || !Engine.updateAfterFailure(this)) throw e
+                if (stopped(job) || !Grabber.mightBeFixedByUpdate(e) || !Engine.updateAfterFailure(this)) throw e
                 change(job.id) { it.copy(stage = Stage.Starting, progress = -1f, retried = true) }
                 dir.listFiles()?.filter { it != infoFile }?.forEach { it.deleteRecursively() }
                 grab(job, dir, infoFile)
             }
-            if (Jobs.get(job.id)?.stage == Stage.Cancelled) return
+            if (stopped(job)) return
             change(job.id) { it.copy(stage = Stage.Saving) }
             val info = result.info
             val uri = Saver.save(this, result.audio, info.title, info.artist, job.format)
@@ -158,15 +173,18 @@ class DownloadService : Service() {
             change(job.id) { it.copy(stage = Stage.Done, progress = 100f) }
             notifySaved(info, job.format)
         } catch (e: YoutubeDL.CanceledException) {
-            Jobs.update(job.id) { it.copy(stage = Stage.Cancelled) }
+            Jobs.update(job.id) { if (it.stage.active) it.copy(stage = Stage.Cancelled) else it }
         } catch (e: Exception) {
-            if (Jobs.get(job.id)?.stage != Stage.Cancelled) {
+            if (!stopped(job)) {
                 Jobs.update(job.id) { it.copy(stage = Stage.Failed, error = Grabber.explain(e)) }
             }
         } finally {
             dir.deleteRecursively()
         }
     }
+
+    /** Whether the job was cancelled, or stopped by Android, while it ran. */
+    private fun stopped(job: Job) = Jobs.get(job.id)?.stage?.active != true
 
     private fun grab(job: Job, dir: File, infoFile: File?): Grabber.Result = Engine.use(this) {
         Grabber.grab(job.url, job.format, job.quality, dir, job.id, infoFile) { event ->

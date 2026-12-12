@@ -12,7 +12,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import android.widget.Toast
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -70,6 +73,13 @@ class VideoActivity : ComponentActivity() {
             .setHandleAudioBecomingNoisy(true)
             .build()
             .also {
+                // A deleted or broken file would otherwise leave a silent black screen.
+                it.addListener(object : Player.Listener {
+                    override fun onPlayerError(error: PlaybackException) {
+                        Toast.makeText(this@VideoActivity, "This video can't be played. It may have been deleted from the phone.", Toast.LENGTH_LONG).show()
+                        finish()
+                    }
+                })
                 it.setMediaItem(MediaItem.fromUri(uri))
                 it.seekTo(position)
                 it.playWhenReady = playWhenReady
