@@ -96,3 +96,15 @@ footer { margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--line);
   .top h1 { font-size: 1.5rem; }
   .tabs button { flex: 1; padding: 8px 6px; font-size: 0.75rem; }
 }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+@media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+.rbar { position: relative; height: 56px; margin: 18px 6px 10px; }
+.rbar .track { position: absolute; top: 20px; left: 0; right: 0; height: 12px; background: #ddd; }
+.rbar .zone { position: absolute; top: 20px; height: 12px; background: var(--red); }
+.rbar .mark { position: absolute; top: 12px; width: 2px; height: 28px; background: var(--ink); }
+.rbar .mark span { position: absolute; top: 32px; left: -24px; width: 50px; text-align: center; font: 11px Arial, sans-serif; }
+.rbar .mark.offer { background: var(--red); }
+.rbar .mark.offer span { top: -14px; color: var(--red); font-weight: 700; }
+.field.offer input { width: 110px; }
+.plain td input { padding: 4px 6px; }
+.plain td:nth-child(n+2) input { width: 90px; }

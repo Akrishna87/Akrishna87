@@ -17,7 +17,7 @@ export interface GameType {
   signs: string;
   remedy: string;
   levers: string[];
-  tool?: 'solver' | 'belief' | 'repeated';
+  tool?: 'solver' | 'belief' | 'repeated' | 'bargain';
 }
 
 export const GAME_TYPES: GameType[] = [
@@ -46,6 +46,7 @@ export const GAME_TYPES: GameType[] = [
     signs: 'Salary, contracts, freelance scope, purchases.',
     remedy: 'Improve your real BATNA, negotiate the whole package, and trade across issues.',
     levers: ['Change payoffs', 'Change information'],
+    tool: 'bargain',
   },
   {
     id: 'signaling',

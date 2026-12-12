@@ -396,3 +396,65 @@ export const PRESETS: Record<string, { name: string; source: string; game: Game 
     },
   },
 };
+
+// ---------- Bargaining: BATNA, reservation point, ZOPA ----------
+
+export type Side = 'seller' | 'buyer'; // seller/candidate wants higher; buyer/employer wants lower
+
+/** Reservation point: BATNA value net of the cost of walking away (delay, switching, risk). */
+export function reservationPoint(side: Side, batna: number, walkAwayCost: number): number {
+  // A seller's floor rises with a better outside deal and falls when walking away is costly.
+  return side === 'seller' ? batna - walkAwayCost : batna + walkAwayCost;
+}
+
+export type ZopaStatus = 'certain' | 'possible' | 'none';
+
+export interface Zopa {
+  status: ZopaStatus;
+  /** the interval where both could accept, using the optimistic / pessimistic estimates of their limit */
+  lowest: { lo: number; hi: number } | null; // pessimistic estimate of their limit
+  highest: { lo: number; hi: number } | null; // optimistic estimate of their limit
+}
+
+/**
+ * `mine` is your reservation point; `theirLow`/`theirHigh` bracket your estimate of THEIR reservation point.
+ * For a seller: their limit is the most they'd pay. For a buyer: the least they'd accept.
+ */
+export function zopa(side: Side, mine: number, theirLow: number, theirHigh: number): Zopa {
+  const lo = Math.min(theirLow, theirHigh);
+  const hi = Math.max(theirLow, theirHigh);
+  const interval = (their: number) => {
+    const [a, b] = side === 'seller' ? [mine, their] : [their, mine];
+    return a <= b ? { lo: a, hi: b } : null; // seller: mine..their ; buyer: their..mine
+  };
+  if (side === 'seller') {
+    const pess = interval(lo);
+    const opt = interval(hi);
+    return { status: pess ? 'certain' : opt ? 'possible' : 'none', lowest: pess, highest: opt };
+  }
+  // buyer: their limit is a minimum price; a LOWER estimate is optimistic for the buyer
+  const pess = interval(hi);
+  const opt = interval(lo);
+  return { status: pess ? 'certain' : opt ? 'possible' : 'none', lowest: pess, highest: opt };
+}
+
+/** Your surplus at a given price: how much better than your reservation point. */
+export function surplus(side: Side, mine: number, price: number): number {
+  return side === 'seller' ? price - mine : mine - price;
+}
+
+export interface Issue {
+  name: string;
+  /** what getting this is worth to you */
+  valueToMe: number;
+  /** estimated cost to them of granting it */
+  costToThem: number;
+}
+
+/** Issues cheap for them to give and valuable to you are the trades that create value (guide §13). */
+export function tradeableIssues(issues: Issue[]) {
+  return issues
+    .map((i) => ({ ...i, net: i.valueToMe - i.costToThem }))
+    .filter((i) => i.net > 0)
+    .sort((a, b) => b.net - a.net);
+}

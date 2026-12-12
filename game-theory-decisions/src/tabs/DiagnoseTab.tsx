@@ -2,7 +2,7 @@ import { GAME_TYPES, LEVERS } from '../data/content';
 import { FieldRule, Section } from '../components';
 import type { Workspace } from '../types';
 
-export type TabId = 'map' | 'diagnose' | 'solver' | 'belief' | 'fieldtest';
+export type TabId = 'map' | 'diagnose' | 'solver' | 'belief' | 'batna' | 'fieldtest';
 
 export default function DiagnoseTab({
   checked,
@@ -51,7 +51,7 @@ export default function DiagnoseTab({
               <strong>Levers to try.</strong> {g.levers.join(' · ')}
             </p>
             {g.tool && (
-              <button className="btn" onClick={() => go(g.tool === 'repeated' ? 'solver' : g.tool === 'belief' ? 'belief' : 'solver')}>
+              <button className="btn" onClick={() => go(g.tool === 'belief' ? 'belief' : g.tool === 'bargain' ? 'batna' : 'solver')}>
                 Open the matching calculator →
               </button>
             )}

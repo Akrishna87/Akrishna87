@@ -5,6 +5,7 @@ import MapTab from './tabs/MapTab';
 import DiagnoseTab, { type TabId } from './tabs/DiagnoseTab';
 import SolverTab from './tabs/SolverTab';
 import BeliefTab from './tabs/BeliefTab';
+import BatnaTab from './tabs/BatnaTab';
 import FieldTestTab from './tabs/FieldTestTab';
 
 const TABS: { id: TabId; n: string; label: string }[] = [
@@ -12,12 +13,14 @@ const TABS: { id: TabId; n: string; label: string }[] = [
   { id: 'diagnose', n: '2', label: 'Diagnose' },
   { id: 'solver', n: '3', label: 'Solve' },
   { id: 'belief', n: '4', label: 'Beliefs' },
-  { id: 'fieldtest', n: '5', label: 'Test' },
+  { id: 'batna', n: '5', label: 'Bargain' },
+  { id: 'fieldtest', n: '6', label: 'Test' },
 ];
 
 export default function App() {
   const [tab, setTab] = useState<TabId>('map');
-  const [ws, setWs] = useLocalStorage<Workspace>('gtw.workspace.v1', emptyWorkspace());
+  const [stored, setWs] = useLocalStorage<Workspace>('gtw.workspace.v1', emptyWorkspace());
+  const ws: Workspace = { ...emptyWorkspace(), ...stored }; // tolerate older saved data
   const [checked, setChecked] = useLocalStorage<string[]>('gtw.diagnose.v1', []);
   const [log, setLog] = useLocalStorage<Prediction[]>('gtw.journal.v1', []);
 
@@ -54,6 +57,7 @@ export default function App() {
         {tab === 'diagnose' && <DiagnoseTab checked={checked} setChecked={setChecked} go={setTab} />}
         {tab === 'solver' && <SolverTab ws={ws} setWs={setWs} />}
         {tab === 'belief' && <BeliefTab ws={ws} setWs={setWs} />}
+        {tab === 'batna' && <BatnaTab ws={ws} setWs={setWs} />}
         {tab === 'fieldtest' && <FieldTestTab ws={ws} setWs={setWs} log={log} setLog={setLog} />}
       </main>
       <footer>
