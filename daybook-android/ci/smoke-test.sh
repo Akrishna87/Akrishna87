@@ -196,6 +196,8 @@ tap note-agenda "Checklist"
 sleep 1
 adb shell input text "Review%sbudget"
 adb shell input keyevent KEYCODE_ENTER
+# Give the editor a moment to add the next checkbox, as a person typing would.
+sleep 1
 adb shell input text "Book%sroom"
 hide_keyboard
 dump note-typed
