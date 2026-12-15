@@ -83,6 +83,8 @@ class Store(private val file: File) {
                 prefsTs = o.optLong("prefsTs"),
             )
         } catch (e: Exception) {
+            // Keep the unreadable file instead of letting the next save overwrite it.
+            runCatching { file.copyTo(File(file.parentFile, file.name + ".bad"), overwrite = true) }
             Snapshot()
         }
     }

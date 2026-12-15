@@ -87,7 +87,10 @@ class Cloud(private val prefs: SharedPreferences) {
                 .put("updatedAt", JSONObject().put("integerValue", System.currentTimeMillis().toString())),
         )
         val r = call(url, "PATCH", body.toString(), s.idToken, allowConflict = true)
-        return r.code != 409 && r.code != 400
+        if (r.code < 400) return true
+        // Only a failed write precondition means "someone else wrote first"; any other 400 is a real error.
+        if (r.code == 409 || r.body.contains("FAILED_PRECONDITION") || r.body.contains("ABORTED")) return false
+        throw SyncException(explain(r.code, r.body))
     }
 
     private class Reply(val code: Int, val body: String)
