@@ -531,6 +531,12 @@ sleep 1
 dump pd-tick
 tap pd-tick "Place it"
 sleep 1
+dump pd-placed
+tap pd-placed "Done"
+sleep 1
+dump pd-before
+show pd-before
+grep -q 'content-desc="Undo"' "$OUT/pd-before.xml" || fail "placing a tick left nothing to undo"
 adb shell input keyevent KEYCODE_HOME
 sleep 5
 adb shell am kill "$PKG"
@@ -541,7 +547,9 @@ wait_for pd-back 'Not saved yet' 40 "the unsaved tick didn't come back after the
 grep -q 'smoke.pdf' "$OUT/pd-back.xml" || fail "a different document came back"
 shot 20-recovered
 # The undo steps come back too: undoing the tick leaves nothing unsaved.
-tap pd-back "Undo"
+show pd-back
+wait_for pd-back2 'content-desc="Undo"' 20 "the undo steps didn't come back"
+tap pd-back2 "Undo"
 sleep 2
 dump pd-undone
 grep -q 'Not saved yet' "$OUT/pd-undone.xml" && fail "Undo after coming back didn't take the tick away"
