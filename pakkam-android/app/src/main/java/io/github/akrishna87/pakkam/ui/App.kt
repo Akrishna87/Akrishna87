@@ -224,7 +224,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     // ---- Coming back after Android stopped the app in the background ----
 
-    /** The newest recovery copy being written, so older ones can be tidied away. */
+    /** The newest recovery folder being written, so older ones can be tidied away. */
     @Volatile
     private var recoveryPath: String? = null
 
@@ -232,8 +232,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /**
      * Called when the app goes to the background. Android may end the process while it's there;
-     * this notes what was open (kept by Android with the app's task) and writes a copy holding
-     * every change, pending marks included, so [restore] can bring it all back.
+     * this notes what was open (kept by Android with the app's task) and writes a folder with the
+     * changed working copy and the pending edits with their undo and redo steps, so [restore]
+     * can bring it all back as it was.
      */
     fun snapshot() {
         val s = session
@@ -245,54 +246,67 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         saved[R_NAME] = s.name
         saved[R_PASSWORD] = s.password
         saved[R_READING] = Screen.Reading in stack
-        if (!s.dirty && s.edits.isEmpty()) {
-            // Nothing unsaved: the original file is enough.
+        saved[R_DIRTY] = s.dirty
+        val history = s.history()
+        if (!s.dirty && history.edits.isEmpty() && history.undo.isEmpty() && history.redo.isEmpty()) {
+            // Nothing unsaved and nothing to undo: the original file is enough.
             saved.remove<String>(R_FILE)
             recoveryPath = null
             return
         }
-        val dir = recoveryDir()
-        val out = File(dir, "${java.util.UUID.randomUUID()}.pdf")
-        saved[R_FILE] = out.path
-        recoveryPath = out.path
+        val root = recoveryDir()
+        val dir = File(root, java.util.UUID.randomUUID().toString())
+        saved[R_FILE] = dir.path
+        recoveryPath = dir.path
         val src = s.workFile
-        val password = s.password
-        val edits = s.edits.toList()
+        val dirty = s.dirty
         viewModelScope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
-            val tmp = File(dir, out.name + ".part")
             try {
-                if (edits.isEmpty()) src.copyTo(tmp, overwrite = true)
-                else io.github.akrishna87.pakkam.pdf.PdfEditor.applyEdits(src, password, edits, tmp)
-                if (!tmp.renameTo(out)) tmp.delete()
+                dir.mkdirs()
+                // The working copy only when it differs from the original.
+                if (dirty) {
+                    val tmp = File(dir, "doc.pdf.part")
+                    src.copyTo(tmp, overwrite = true)
+                    if (!tmp.renameTo(File(dir, "doc.pdf"))) throw java.io.IOException("Couldn't keep the copy")
+                }
+                val names = HashMap<File, String>()
+                for ((i, f) in io.github.akrishna87.pakkam.data.EditJson.images(history).withIndex()) {
+                    val name = "image-$i.${f.extension.ifEmpty { "png" }}"
+                    if (f.isFile) f.copyTo(File(dir, name), overwrite = true)
+                    names[f] = name
+                }
+                val json = io.github.akrishna87.pakkam.data.EditJson.write(history) { names[it] ?: it.name }
+                val tmp = File(dir, "edits.json.part")
+                tmp.writeText(json)
+                tmp.renameTo(File(dir, "edits.json"))
             } catch (e: Exception) {
                 android.util.Log.w("Pakkam", "Couldn't keep a recovery copy", e)
-                tmp.delete()
             }
             val keep = recoveryPath
-            dir.listFiles()?.forEach { f ->
-                if (f.path != keep && !f.name.endsWith(".part")) f.delete()
-            }
+            root.listFiles()?.forEach { f -> if (f.path != keep) f.deleteRecursively() }
         }
     }
 
     private fun clearRecovery() {
-        for (k in listOf(R_URI, R_NAME, R_PASSWORD, R_READING, R_FILE)) saved.remove<Any>(k)
+        for (k in listOf(R_URI, R_NAME, R_PASSWORD, R_READING, R_FILE, R_DIRTY)) saved.remove<Any>(k)
         recoveryPath = null
-        recoveryDir().listFiles()?.forEach { it.delete() }
+        recoveryDir().listFiles()?.forEach { it.deleteRecursively() }
     }
 
-    /** Reopens the document that was open when Android stopped the app, with its unsaved changes. */
+    /** Reopens the document that was open when Android stopped the app, with its changes and undo steps. */
     private fun restore() {
         val uriText = saved.get<String>(R_URI) ?: run {
             // A fresh start: copies left from an earlier run (the app was swiped away) aren't needed.
-            recoveryDir().listFiles()?.forEach { it.delete() }
+            recoveryDir().listFiles()?.forEach { it.deleteRecursively() }
             return
         }
         val name = saved.get<String>(R_NAME) ?: return
         val password = saved.get<String>(R_PASSWORD)
         val reading = saved.get<Boolean>(R_READING) == true
-        val copy = saved.get<String>(R_FILE)?.let { File(it) }?.takeIf { it.isFile && it.length() > 0 }
-        recoveryPath = copy?.path
+        val dir = saved.get<String>(R_FILE)?.let { File(it) }?.takeIf { it.isDirectory }
+        val copy = dir?.let { File(it, "doc.pdf") }?.takeIf { it.isFile && it.length() > 0 }
+        val editsFile = dir?.let { File(it, "edits.json") }?.takeIf { it.isFile }
+        recoveryPath = dir?.path
         viewModelScope.launch {
             busy = "Reopening…"
             var work: File? = null
@@ -304,14 +318,32 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 }
                 val doc = withContext(Dispatchers.IO) { PdfDoc.open(work, password) }
                 val s = DocSession(context, uri, name, password, work, doc)
-                s.dirty = copy != null
+                s.dirty = copy != null && saved.get<Boolean>(R_DIRTY) != false
+                // Pending edits and their undo steps; pictures get fresh private copies.
+                val history = editsFile?.let { f ->
+                    withContext(Dispatchers.IO) {
+                        try {
+                            val copies = HashMap<String, File>()
+                            io.github.akrishna87.pakkam.data.EditJson.read(f.readText()) { n ->
+                                copies.getOrPut(n) {
+                                    val from = File(f.parentFile, n)
+                                    if (from.isFile) Files.newWorkFile(context, from.extension.ifEmpty { "png" }).also { from.copyTo(it, overwrite = true) } else from
+                                }
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.w("Pakkam", "Couldn't read the saved edits", e)
+                            null
+                        }
+                    }
+                }
+                if (history != null) s.restoreHistory(history)
                 s.canWriteBack = withContext(Dispatchers.IO) { Files.canWrite(context, uri) }
                 session = s
                 while (stack.size > 1) stack.removeAt(stack.lastIndex)
                 stack.add(Screen.Viewer)
                 if (reading) stack.add(Screen.Reading)
                 launch { s.refreshAnnotations() }
-                if (copy != null) say("Your unsaved changes to “$name” are back. Save to keep them.")
+                if (s.dirty || s.edits.isNotEmpty()) say("Your unsaved changes to “$name” are back. Save to keep them.")
             } catch (e: Exception) {
                 android.util.Log.w("Pakkam", "Couldn't reopen $uriText", e)
                 work?.delete()
@@ -486,3 +518,4 @@ private const val R_NAME = "recover.name"
 private const val R_PASSWORD = "recover.password"
 private const val R_READING = "recover.reading"
 private const val R_FILE = "recover.file"
+private const val R_DIRTY = "recover.dirty"

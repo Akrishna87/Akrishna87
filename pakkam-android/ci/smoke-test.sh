@@ -540,7 +540,13 @@ adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
 wait_for pd-back 'Not saved yet' 40 "the unsaved tick didn't come back after the app was stopped"
 grep -q 'smoke.pdf' "$OUT/pd-back.xml" || fail "a different document came back"
 shot 20-recovered
-echo "PASS: unsaved changes survive Android stopping the app"
+# The undo steps come back too: undoing the tick leaves nothing unsaved.
+tap pd-back "Undo"
+sleep 2
+dump pd-undone
+grep -q 'Not saved yet' "$OUT/pd-undone.xml" && fail "Undo after coming back didn't take the tick away"
+grep -q 'content-desc="Redo"' "$OUT/pd-undone.xml" || fail "there is nothing to redo after undoing"
+echo "PASS: unsaved changes and their undo steps survive Android stopping the app"
 
 if crashed; then
   adb logcat -d > "$OUT/logcat.txt"

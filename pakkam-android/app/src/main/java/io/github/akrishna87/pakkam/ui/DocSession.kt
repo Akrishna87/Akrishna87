@@ -74,6 +74,18 @@ class DocSession(
         redoSteps.clear()
     }
 
+    /** The pending edits with their undo and redo steps (kept when Android stops the app). */
+    fun history() = io.github.akrishna87.pakkam.data.EditJson.History(edits.toList(), undoSteps.toList(), redoSteps.toList())
+
+    fun restoreHistory(h: io.github.akrishna87.pakkam.data.EditJson.History) {
+        edits.clear()
+        edits.addAll(h.edits)
+        undoSteps.clear()
+        undoSteps.addAll(h.undo.takeLast(MAX_STEPS))
+        redoSteps.clear()
+        redoSteps.addAll(h.redo)
+    }
+
     fun undo() {
         val previous = undoSteps.removeLastOrNull() ?: return
         redoSteps.add(edits.toList())
