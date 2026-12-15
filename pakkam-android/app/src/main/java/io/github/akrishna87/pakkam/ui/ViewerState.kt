@@ -53,7 +53,7 @@ enum class Tool(val label: String) {
     SELECT("Select text"),
     HIGHLIGHT("Highlight"),
     UNDERLINE("Underline"),
-    STRIKEOUT("Strikethrough"),
+    STRIKEOUT("Strike"),
     PEN("Draw"),
     MARKER("Marker"),
     RECT("Rectangle"),

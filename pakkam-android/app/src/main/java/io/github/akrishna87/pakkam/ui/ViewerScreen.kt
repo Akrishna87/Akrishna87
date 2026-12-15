@@ -744,9 +744,9 @@ private fun BarButton(label: String, icon: ImageVector, selected: Boolean = fals
     Column(
         Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp)
-            // At least this wide, wider when a label needs it ("Strikethrough"), never cut off.
-            .widthIn(min = 66.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp)
+            // At least this wide, wider when a label needs it, never cut off.
+            .widthIn(min = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
