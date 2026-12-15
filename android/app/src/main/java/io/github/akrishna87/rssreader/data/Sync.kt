@@ -37,6 +37,8 @@ object SyncMerge {
     const val ARTICLE_MAX_AGE = 60L * 86_400_000
     const val ARTICLE_MAX_ENTRIES = 5000
     const val TOMBSTONE_MAX_AGE = 120L * 86_400_000
+    /** Firestore documents are capped at 1 MiB; stay well under it. */
+    const val MAX_JSON_CHARS = 700_000
 
     class Result(val snapshot: Snapshot, val json: String, val needsPush: Boolean, val changedLocal: Boolean)
 
@@ -134,10 +136,10 @@ object SyncMerge {
                 if (a.kept) DMeta(a.feedId, a.title, a.link, a.date, a.author, a.snippet, a.thumbnail ?: "") else null,
             )
         }
-        val pruned = if (docArt.size > ARTICLE_MAX_ENTRIES) {
-            docArt.entries.sortedWith(compareByDescending<Map.Entry<String, DArt>> { it.value.meta != null }.thenByDescending { it.value.ts })
-                .take(ARTICLE_MAX_ENTRIES).associate { it.key to it.value }
-        } else docArt
+        // Saved articles first, then newest; drop from the tail until it fits the entry and size limits.
+        val ranked = docArt.entries.sortedWith(compareByDescending<Map.Entry<String, DArt>> { it.value.meta != null }.thenByDescending { it.value.ts })
+        var keep = minOf(ranked.size, ARTICLE_MAX_ENTRIES)
+        var pruned = ranked.take(keep).associate { it.key to it.value }
 
         val docBoards = HashMap<String, Long>()
         boardNames.forEach { docBoards[it] = boardTs[it] ?: 1L }
@@ -147,7 +149,12 @@ object SyncMerge {
             docFeeds, pruned, docBoards,
             if (prefsTs > 0) DPrefs(settings.layout, settings.textSize, settings.theme, mute, highlight, prefsTs) else null,
         )
-        val json = encode(doc)
+        var json = encode(doc)
+        while (json.length > MAX_JSON_CHARS && keep > 0) {
+            keep = keep * 9 / 10
+            pruned = ranked.take(keep).associate { it.key to it.value }
+            json = encode(doc.copy(art = pruned))
+        }
         return Result(snapshot, json, needsPush = json != encode(remote), changedLocal = snapshot != local)
     }
 
