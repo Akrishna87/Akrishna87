@@ -1,5 +1,7 @@
 package io.github.akrishna87.pakkam.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
@@ -78,18 +80,26 @@ val HIGHLIGHT_COLORS = listOf(
 
 @Composable
 fun ColorDots(colors: List<Pair<Int, String>>, selected: Int, onPick: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         for ((c, name) in colors) {
             val isSel = c == selected
+            // A 40dp touch area around the small dot, read out as a choice that is on or off.
             Box(
                 Modifier
-                    .size(if (isSel) 32.dp else 26.dp)
-                    .border(if (isSel) 3.dp else 1.dp, if (isSel) MaterialTheme.colorScheme.primary else Color(0x33000000), CircleShape)
-                    .padding(if (isSel) 4.dp else 0.dp)
-                    .background(Color(c), CircleShape)
-                    .clickable { onPick(c) }
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .selectable(selected = isSel, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(c) }
                     .semantics { contentDescription = name },
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(if (isSel) 32.dp else 26.dp)
+                        .border(if (isSel) 3.dp else 1.dp, if (isSel) MaterialTheme.colorScheme.primary else Color(0x33000000), CircleShape)
+                        .padding(if (isSel) 4.dp else 0.dp)
+                        .background(Color(c), CircleShape),
+                )
+            }
         }
     }
 }

@@ -229,8 +229,16 @@ fun ScanScreen(vm: AppViewModel) {
         vm.task("Finding the pages…", {
             for (u in uris) {
                 val f = File(scanDir(context), "import-${System.nanoTime()}.jpg")
-                withContext(Dispatchers.IO) { context.contentResolver.openInputStream(u)?.use { i -> f.outputStream().use { i.copyTo(it) } } }
-                if (f.length() > 0) addPhoto(f)
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        context.contentResolver.openInputStream(u)?.use { i -> f.outputStream().use { i.copyTo(it) } }
+                        f.length() > 0
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+                // One unreadable picture shouldn't stop the rest.
+                if (ok) addPhoto(f) else f.delete()
             }
         }) { stage = ScanStage.REVIEW }
     }
@@ -300,10 +308,12 @@ fun ScanScreen(vm: AppViewModel) {
             vm.task("Making the PDF…", {
                 withContext(Dispatchers.IO) {
                     val tmp = Files.newWorkFile(context)
-                    PdfTools.imagesToPdf(pages.map { p -> { renderPage(context, p, 2600) } }, paper, 0f, tmp)
-                    val uri = saveToDownloads(context, tmp, name)
-                    tmp.delete()
-                    uri
+                    try {
+                        PdfTools.imagesToPdf(pages.map { p -> { renderPage(context, p, 2600) } }, paper, 0f, tmp)
+                        saveToDownloads(context, tmp, name)
+                    } finally {
+                        tmp.delete()
+                    }
                 }
             }) { uri ->
                 scan.clear()
@@ -363,6 +373,16 @@ private fun ScanCamera(
         asked = true
     }
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !granted) {
+                granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (granted) {
@@ -378,7 +398,21 @@ private fun ScanCamera(
                     "Allow Pakkam to use the camera to scan pages, or scan photos you already have.",
                     color = Color.White.copy(alpha = 0.8f),
                 )
-                if (asked) Button(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow the camera") }
+                if (asked) Button(onClick = {
+                    val activity = context as? android.app.Activity
+                    // Once "Don't ask again" was chosen the request returns at once: send people to Settings instead.
+                    if (activity != null && !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)) {
+                        try {
+                            context.startActivity(
+                                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)),
+                            )
+                        } catch (_: Exception) {
+                            ask.launch(Manifest.permission.CAMERA)
+                        }
+                    } else {
+                        ask.launch(Manifest.permission.CAMERA)
+                    }
+                }) { Text("Allow the camera") }
                 OutlinedButton(onClick = onImport) { Text("Choose photos", color = Color.White) }
                 TextButton(onClick = onClose) { Text("Cancel", color = Color.White) }
             }
@@ -876,7 +910,7 @@ private fun CropEditor(page: ScanPage, onDone: () -> Unit) {
                 Modifier
                     .fillMaxSize()
                     .semantics { contentDescription = "Page corners" }
-                    .pointerInput(bmp) {
+                    .pointerInput(bmp, boxW, boxH) {
                         detectDragGestures(
                             onDragStart = { o ->
                                 val i = quad.points.indices.minByOrNull { val v = toView(quad.points[it]); hypot(v.x - o.x, v.y - o.y) }

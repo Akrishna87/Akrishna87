@@ -789,7 +789,7 @@ private fun CommentBar(vs: ViewerState) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             ColorDots(PEN_COLORS, vs.penColor) { vs.penColor = it }
             Spacer(Modifier.width(12.dp))
-            Slider(value = vs.penWidth, onValueChange = { vs.penWidth = it }, valueRange = 0.5f..8f, modifier = Modifier.weight(1f))
+            Slider(value = vs.penWidth, onValueChange = { vs.penWidth = it }, valueRange = 0.5f..8f, modifier = Modifier.weight(1f).semantics { contentDescription = "Pen width" })
         }
     } else if (t == Tool.HIGHLIGHT || t == Tool.MARKER) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
