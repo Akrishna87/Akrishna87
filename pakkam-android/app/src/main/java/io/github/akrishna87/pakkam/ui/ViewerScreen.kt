@@ -136,6 +136,7 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.widthIn
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -737,7 +738,8 @@ private fun BarButton(label: String, icon: ImageVector, selected: Boolean = fals
         Modifier
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 8.dp)
-            .width(66.dp),
+            // At least this wide, wider when a label needs it ("Strikethrough"), never cut off.
+            .widthIn(min = 66.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(

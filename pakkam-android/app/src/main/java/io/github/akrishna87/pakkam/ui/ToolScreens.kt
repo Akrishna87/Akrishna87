@@ -16,6 +16,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -274,32 +279,39 @@ private fun OrganizeTool(vm: AppViewModel, session: DocSession) {
         },
         scrollable = false,
     ) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val any = selected.isNotEmpty()
-            SmallAction("Turn left", Icons.Filled.RotateLeft, any) { rotate(270) }
-            SmallAction("Turn right", Icons.Filled.RotateRight, any) { rotate(90) }
-            SmallAction("Earlier", Icons.Filled.ChevronLeft, any) { move(-1) }
-            SmallAction("Later", Icons.Filled.ChevronRight, any) { move(1) }
-            SmallAction("Copy", Icons.Filled.ContentCopy, any) {
-                val idx = selIndexes()
-                val copies = idx.map { pages[it].copy(id = id()) }
-                pages.addAll(idx.last() + 1, copies)
+        // Only what can be done now: adding pages until some are chosen, then what to do with those.
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (selected.isEmpty()) {
+                    StripAction("Select all", Icons.Filled.SelectAll) { selected.addAll(pages.map { it.id }) }
+                    StripAction("Blank page", Icons.Filled.NoteAdd) {
+                        val near = pages.lastOrNull()?.entry?.let { sizeOf(it) } ?: PageSize(595.28f, 841.89f)
+                        pages.add(OrgPage(PageEntry(PageEntry.BLANK, 0, blankSize = near), id()))
+                    }
+                    StripAction("Insert PDF", Icons.Filled.PostAdd) { insertPdf.launch(arrayOf("application/pdf")) }
+                } else {
+                    StripAction("Clear", Icons.Filled.Close) { selected.clear() }
+                    StripAction("Turn left", Icons.Filled.RotateLeft) { rotate(270) }
+                    StripAction("Turn right", Icons.Filled.RotateRight) { rotate(90) }
+                    StripAction("Earlier", Icons.Filled.ChevronLeft) { move(-1) }
+                    StripAction("Later", Icons.Filled.ChevronRight) { move(1) }
+                    StripAction("Copy", Icons.Filled.ContentCopy) {
+                        val idx = selIndexes()
+                        val copies = idx.map { pages[it].copy(id = id()) }
+                        pages.addAll(idx.last() + 1, copies)
+                    }
+                    StripAction("Blank after", Icons.Filled.NoteAdd) {
+                        val at = (selIndexes().lastOrNull() ?: pages.lastIndex) + 1
+                        val near = pages.getOrNull(at - 1)?.entry?.let { sizeOf(it) } ?: PageSize(595.28f, 841.89f)
+                        pages.add(at, OrgPage(PageEntry(PageEntry.BLANK, 0, blankSize = near), id()))
+                    }
+                    StripAction("Extract", Icons.Filled.FileDownload) { extract.launch(Files.baseName(session.name) + " (pages).pdf") }
+                    StripAction("Delete", Icons.Filled.Delete, enabled = selected.size < pages.size) {
+                        pages.removeAll { it.id in selected }
+                        selected.clear()
+                    }
+                }
             }
-            SmallAction("Delete", Icons.Filled.Delete, any && selected.size < pages.size) {
-                pages.removeAll { it.id in selected }
-                selected.clear()
-            }
-            SmallAction("Blank page", Icons.Filled.NoteAdd, true) {
-                val at = (selIndexes().lastOrNull() ?: pages.lastIndex) + 1
-                val near = pages.getOrNull(at - 1)?.entry?.let { sizeOf(it) } ?: PageSize(595.28f, 841.89f)
-                pages.add(at, OrgPage(PageEntry(PageEntry.BLANK, 0, blankSize = near), id()))
-            }
-            SmallAction("Insert PDF", Icons.Filled.PostAdd, true) { insertPdf.launch(arrayOf("application/pdf")) }
-            SmallAction("Extract", Icons.Filled.FileDownload, any) { extract.launch(Files.baseName(session.name) + " (pages).pdf") }
-        }
-        Row {
-            androidx.compose.material3.TextButton(onClick = { selected.clear(); selected.addAll(pages.map { it.id }) }) { Text("Select all") }
-            androidx.compose.material3.TextButton(onClick = { selected.clear() }, enabled = selected.isNotEmpty()) { Text("Clear selection") }
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(100.dp),
@@ -344,13 +356,19 @@ private fun OrganizeTool(vm: AppViewModel, session: DocSession) {
 }
 
 @Composable
-private fun SmallAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.AssistChip(
-        onClick = onClick,
-        enabled = enabled,
-        label = { Text(label) },
-        leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
-    )
+private fun StripAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
+    val tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .widthIn(min = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = tint)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+    }
 }
 
 /** A thumbnail straight from a [PdfDoc] (for pages of inserted files). */
