@@ -28,6 +28,12 @@ class MainActivity : ComponentActivity() {
         io.github.akrishna87.pakkam.data.Files.cleanWork(this, setOfNotNull(vm.session?.workFile))
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Android may end the app while it's in the background: keep what's needed to come back.
+        if (!isChangingConfigurations) vm.snapshot()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)

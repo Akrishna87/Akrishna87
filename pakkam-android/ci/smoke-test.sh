@@ -520,6 +520,28 @@ adb shell input keyevent KEYCODE_BACK
 wait_for home-6 'text="Combine files"' 20 "leaving the scanned PDF didn't return Home"
 echo "PASS: document scanner"
 
+echo "--- Coming back after Android ends the app in the background"
+adb shell am start -W -a android.intent.action.VIEW -d "file://$DOC" -t application/pdf -n "$PKG/.MainActivity" > /dev/null
+wait_for pd-open 'text="Fill &amp; Sign"' 40 "the PDF didn't open again"
+tap pd-open "Fill & Sign"
+sleep 1
+dump pd-fill
+tap pd-fill "Tick"
+sleep 1
+dump pd-tick
+tap pd-tick "Place it"
+sleep 1
+adb shell input keyevent KEYCODE_HOME
+sleep 5
+adb shell am kill "$PKG"
+sleep 2
+if adb shell pidof "$PKG" > /dev/null 2>&1; then fail "the app wasn't stopped in the background"; fi
+adb shell am start -W -n "$PKG/.MainActivity" > /dev/null
+wait_for pd-back 'Not saved yet' 40 "the unsaved tick didn't come back after the app was stopped"
+grep -q 'smoke.pdf' "$OUT/pd-back.xml" || fail "a different document came back"
+shot 20-recovered
+echo "PASS: unsaved changes survive Android stopping the app"
+
 if crashed; then
   adb logcat -d > "$OUT/logcat.txt"
   fail "the app crashed (see logcat.txt)"

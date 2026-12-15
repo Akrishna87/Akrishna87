@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.akrishna87.pakkam.data.Files
 import io.github.akrishna87.pakkam.data.RecentFile
@@ -81,7 +82,7 @@ enum class ToolKind(val title: String, val blurb: String) {
 
 data class PasswordRequest(val uri: Uri, val name: String, val tool: ToolKind?, val wrong: Boolean)
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+class AppViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     val context: Application get() = getApplication()
     val recentsStore = Recents(app)
     val settings = Settings(app)
@@ -218,6 +219,108 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = session ?: return
         session = null
         s.close()
+        clearRecovery()
+    }
+
+    // ---- Coming back after Android stopped the app in the background ----
+
+    /** The newest recovery copy being written, so older ones can be tidied away. */
+    @Volatile
+    private var recoveryPath: String? = null
+
+    private fun recoveryDir() = File(context.filesDir, "recovery").apply { mkdirs() }
+
+    /**
+     * Called when the app goes to the background. Android may end the process while it's there;
+     * this notes what was open (kept by Android with the app's task) and writes a copy holding
+     * every change, pending marks included, so [restore] can bring it all back.
+     */
+    fun snapshot() {
+        val s = session
+        if (s == null) {
+            clearRecovery()
+            return
+        }
+        saved[R_URI] = s.uri.toString()
+        saved[R_NAME] = s.name
+        saved[R_PASSWORD] = s.password
+        saved[R_READING] = Screen.Reading in stack
+        if (!s.dirty && s.edits.isEmpty()) {
+            // Nothing unsaved: the original file is enough.
+            saved.remove<String>(R_FILE)
+            recoveryPath = null
+            return
+        }
+        val dir = recoveryDir()
+        val out = File(dir, "${java.util.UUID.randomUUID()}.pdf")
+        saved[R_FILE] = out.path
+        recoveryPath = out.path
+        val src = s.workFile
+        val password = s.password
+        val edits = s.edits.toList()
+        viewModelScope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            val tmp = File(dir, out.name + ".part")
+            try {
+                if (edits.isEmpty()) src.copyTo(tmp, overwrite = true)
+                else io.github.akrishna87.pakkam.pdf.PdfEditor.applyEdits(src, password, edits, tmp)
+                if (!tmp.renameTo(out)) tmp.delete()
+            } catch (e: Exception) {
+                android.util.Log.w("Pakkam", "Couldn't keep a recovery copy", e)
+                tmp.delete()
+            }
+            val keep = recoveryPath
+            dir.listFiles()?.forEach { f ->
+                if (f.path != keep && !f.name.endsWith(".part")) f.delete()
+            }
+        }
+    }
+
+    private fun clearRecovery() {
+        for (k in listOf(R_URI, R_NAME, R_PASSWORD, R_READING, R_FILE)) saved.remove<Any>(k)
+        recoveryPath = null
+        recoveryDir().listFiles()?.forEach { it.delete() }
+    }
+
+    /** Reopens the document that was open when Android stopped the app, with its unsaved changes. */
+    private fun restore() {
+        val uriText = saved.get<String>(R_URI) ?: run {
+            // A fresh start: copies left from an earlier run (the app was swiped away) aren't needed.
+            recoveryDir().listFiles()?.forEach { it.delete() }
+            return
+        }
+        val name = saved.get<String>(R_NAME) ?: return
+        val password = saved.get<String>(R_PASSWORD)
+        val reading = saved.get<Boolean>(R_READING) == true
+        val copy = saved.get<String>(R_FILE)?.let { File(it) }?.takeIf { it.isFile && it.length() > 0 }
+        recoveryPath = copy?.path
+        viewModelScope.launch {
+            busy = "Reopening…"
+            var work: File? = null
+            try {
+                val uri = Uri.parse(uriText)
+                work = withContext(Dispatchers.IO) {
+                    if (copy != null) Files.newWorkFile(context).also { copy.copyTo(it, overwrite = true) }
+                    else Files.copyToWork(context, uri)
+                }
+                val doc = withContext(Dispatchers.IO) { PdfDoc.open(work, password) }
+                val s = DocSession(context, uri, name, password, work, doc)
+                s.dirty = copy != null
+                s.canWriteBack = withContext(Dispatchers.IO) { Files.canWrite(context, uri) }
+                session = s
+                while (stack.size > 1) stack.removeAt(stack.lastIndex)
+                stack.add(Screen.Viewer)
+                if (reading) stack.add(Screen.Reading)
+                launch { s.refreshAnnotations() }
+                if (copy != null) say("Your unsaved changes to “$name” are back. Save to keep them.")
+            } catch (e: Exception) {
+                android.util.Log.w("Pakkam", "Couldn't reopen $uriText", e)
+                work?.delete()
+                clearRecovery()
+                say("“$name” couldn't be reopened. Open it again from Recent.")
+            } finally {
+                busy = null
+            }
+        }
     }
 
     fun rememberPage(page: Int) {
@@ -255,6 +358,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         closeSession()
+    }
+
+    init {
+        restore()
     }
 }
 
@@ -373,3 +480,9 @@ fun PasswordDialog(name: String, wrong: Boolean, onDismiss: () -> Unit, onSubmit
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+private const val R_URI = "recover.uri"
+private const val R_NAME = "recover.name"
+private const val R_PASSWORD = "recover.password"
+private const val R_READING = "recover.reading"
+private const val R_FILE = "recover.file"
