@@ -420,7 +420,8 @@ fun PakkamRoot(vm: AppViewModel) {
         // document out from under the work (and a tool finishing would then close it).
         BackHandler(enabled = vm.busy != null) {}
 
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))
+        // In page view, messages sit above the page number and the Undo / Redo buttons, never over them.
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (screen == Screen.Viewer) 136.dp else 72.dp))
 
         vm.pendingShared?.let { incoming ->
             val current = vm.session

@@ -547,8 +547,10 @@ wait_for pd-back 'Not saved yet' 40 "the unsaved tick didn't come back after the
 grep -q 'smoke.pdf' "$OUT/pd-back.xml" || fail "a different document came back"
 shot 20-recovered
 # The undo steps come back too: undoing the tick leaves nothing unsaved.
-show pd-back
-wait_for pd-back2 'content-desc="Undo"' 20 "the undo steps didn't come back"
+# Undo is there at once, not hidden behind the "changes are back" message.
+wait_for pd-back2 'are back' 15 "there was no message that the changes came back"
+show pd-back2
+grep -q 'content-desc="Undo"' "$OUT/pd-back2.xml" || fail "Undo is hidden while the 'changes are back' message shows"
 tap pd-back2 "Undo"
 sleep 2
 dump pd-undone
