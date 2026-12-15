@@ -5,6 +5,7 @@ import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.multipdf.Splitter
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -161,16 +162,26 @@ object PdfTools {
     /** Writes each range of pages (0-based) as its own PDF to the stream [open] returns. */
     fun split(src: File, password: String?, ranges: List<IntRange>, open: (index: Int, range: IntRange) -> OutputStream) {
         load(src, password).use { doc ->
+            doc.isAllSecurityToBeRemoved = true
             for ((i, range) in ranges.withIndex()) {
-                PDDocument().use { part ->
-                    for (p in range) {
-                        if (p !in 0 until doc.numberOfPages) continue
-                        val page = doc.getPage(p)
-                        pushDownInherited(page)
-                        part.importPage(page)
-                    }
+                val first = range.first.coerceAtLeast(0)
+                val last = range.last.coerceAtMost(doc.numberOfPages - 1)
+                if (first > last) continue
+                // PDFBox's Splitter cuts each page's ties to the rest of the file (links to other pages,
+                // annotation parents, the structure tree), so a part only carries what its pages use,
+                // instead of dragging most of the original along.
+                val parts = Splitter().apply {
+                    setMemoryUsageSetting(MemoryUsageSetting.setupTempFileOnly())
+                    setStartPage(first + 1)
+                    setEndPage(last + 1)
+                    setSplitAtPage(last - first + 1)
+                }.split(doc)
+                try {
+                    val part = parts.first()
                     part.documentInformation.title = doc.documentInformation?.title
                     open(i, range).use { part.save(it) }
+                } finally {
+                    parts.forEach { runCatching { it.close() } }
                 }
             }
         }
