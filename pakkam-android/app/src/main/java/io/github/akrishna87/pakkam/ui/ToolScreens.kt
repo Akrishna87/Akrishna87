@@ -32,6 +32,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -313,16 +324,76 @@ private fun OrganizeTool(vm: AppViewModel, session: DocSession) {
                 }
             }
         }
+        // Press and hold a page, then drag it to a new place; near the top or bottom the grid scrolls.
+        val gridState = rememberLazyGridState()
+        var dragId by remember { mutableStateOf<Long?>(null) }
+        var dragPos by remember { mutableStateOf(Offset.Zero) }
+        val haptics = LocalHapticFeedback.current
+        val edge = with(LocalDensity.current) { 72.dp.toPx() }
+        fun moveUnderFinger() {
+            val id = dragId ?: return
+            val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull {
+                dragPos.x >= it.offset.x && dragPos.x < it.offset.x + it.size.width &&
+                    dragPos.y >= it.offset.y && dragPos.y < it.offset.y + it.size.height
+            } ?: return
+            val from = pages.indexOfFirst { it.id == id }
+            val to = target.index
+            if (from < 0 || to !in pages.indices || from == to) return
+            pages.add(to, pages.removeAt(from))
+        }
+        LaunchedEffect(dragId) {
+            while (dragId != null) {
+                val h = gridState.layoutInfo.viewportSize.height
+                val y = dragPos.y
+                val speed = when {
+                    y < edge -> -(edge - y) / edge
+                    y > h - edge -> (y - (h - edge)) / edge
+                    else -> 0f
+                }.coerceIn(-1f, 1f) * 24f
+                if (speed != 0f && gridState.scrollBy(speed) != 0f) moveUnderFinger()
+                withFrameNanos { }
+            }
+        }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(100.dp),
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            state = gridState,
+            modifier = Modifier.fillMaxWidth().weight(1f).pointerInput(Unit) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { o ->
+                        val item = gridState.layoutInfo.visibleItemsInfo.firstOrNull {
+                            o.x >= it.offset.x && o.x < it.offset.x + it.size.width &&
+                                o.y >= it.offset.y && o.y < it.offset.y + it.size.height
+                        }
+                        dragId = item?.key as? Long
+                        dragPos = o
+                        if (dragId != null) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                    onDrag = { change, amount ->
+                        if (dragId == null) return@detectDragGesturesAfterLongPress
+                        change.consume()
+                        dragPos += amount
+                        moveUnderFinger()
+                    },
+                    onDragEnd = { dragId = null },
+                    onDragCancel = { dragId = null },
+                )
+            },
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(pages, key = { _, p -> p.id }) { i, p ->
                 val sel = p.id in selected
+                val lifted = p.id == dragId
                 Column(
-                    Modifier.clickable { if (sel) selected.remove(p.id) else selected.add(p.id) },
+                    Modifier
+                        .then(if (lifted) Modifier.zIndex(1f) else Modifier.animateItem())
+                        .graphicsLayer {
+                            val s = if (lifted) 1.06f else 1f
+                            scaleX = s
+                            scaleY = s
+                            alpha = if (lifted) 0.85f else 1f
+                        }
+                        .clickable { if (sel) selected.remove(p.id) else selected.add(p.id) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box {
