@@ -53,7 +53,7 @@ enum class Tool(val label: String) {
     SELECT("Select text"),
     HIGHLIGHT("Highlight"),
     UNDERLINE("Underline"),
-    STRIKEOUT("Strikethrough"),
+    STRIKEOUT("Strike"),
     PEN("Draw"),
     MARKER("Marker"),
     RECT("Rectangle"),
@@ -257,7 +257,8 @@ class ViewerState(
         val z = target.coerceIn(minZoom, MAX_ZOOM)
         val ratio = z / zoom
         if (abs(ratio - 1f) < 0.01f) return
-        val mainFocus = if (paged) focus.x else focus.y
+        // Item offsets are measured from the list's content start, which sits below the top padding.
+        val mainFocus = (if (paged) focus.x else focus.y) + listState.layoutInfo.viewportStartOffset
         val crossFocus = if (paged) focus.y else focus.x
         val items = listState.layoutInfo.visibleItemsInfo
         val item = items.firstOrNull { mainFocus >= it.offset && mainFocus < it.offset + it.size } ?: items.firstOrNull()
@@ -423,7 +424,10 @@ class ViewerState(
         return false
     }
 
-    fun deleteExisting(a: AnnotInfo) = addEdit(DeleteAnnotEdit(a.page, a))
+    fun deleteExisting(a: AnnotInfo) {
+        if (session.edits.any { it is DeleteAnnotEdit && it.annot == a }) return
+        addEdit(DeleteAnnotEdit(a.page, a))
+    }
 
     fun image(f: File): Bitmap? = images.getOrPut(f) {
         val opts = BitmapFactory.Options().apply { inSampleSize = 1 }

@@ -222,7 +222,7 @@ private fun CropArea(bitmap: Bitmap, crop: IntArray?, modifier: Modifier, onCrop
         Canvas(
             Modifier
                 .fillMaxSize()
-                .pointerInput(bitmap) {
+                .pointerInput(bitmap, boxW, boxH) {
                     detectDragGestures(
                         onDragStart = { o ->
                             dragFrom = toPhoto(o)

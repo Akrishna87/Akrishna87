@@ -136,6 +136,7 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.widthIn
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -278,8 +279,14 @@ fun ViewerScreen(vm: AppViewModel, session: DocSession) {
             vm.say("No camera app was found")
         }
     }
+    fun keepCopy(saved: File): File = try {
+        Files.newWorkFile(context, saved.extension.ifEmpty { "png" }).also { saved.copyTo(it, overwrite = true) }
+    } catch (e: java.io.IOException) {
+        saved
+    }
     fun placeSignature(bmp: android.graphics.Bitmap, initials: Boolean) {
-        val f = vm.signatures.add(bmp, initials)
+        // A private copy: deleting the saved signature later must not break this document's edits.
+        val f = keepCopy(vm.signatures.add(bmp, initials))
         val page = vs.currentPage
         val s = session.doc.pageSizes[page]
         vs.placement = imagePlacement(page, bmp.width, bmp.height, s.width, s.height, f, if (initials) "Initials" else "Signature", if (initials) 0.12f else 0.3f)
@@ -355,7 +362,7 @@ fun ViewerScreen(vm: AppViewModel, session: DocSession) {
                                 MenuAction.PRINT -> vm.task("Preparing…", { session.applyEdits() }) { printPdf(context, session.workFile, session.name) }
                                 MenuAction.SAVE_COPY -> saveAs()
                                 MenuAction.INFO -> dialog = ViewerDialog.Info
-                                MenuAction.OPEN_WITH -> openWith(context, session)
+                                MenuAction.OPEN_WITH -> vm.task("Preparing…", { session.applyEdits() }) { openWith(context, session) }
                             }
                         },
                         onTool = { openTool(it) },
@@ -521,8 +528,9 @@ fun ViewerScreen(vm: AppViewModel, session: DocSession) {
             onDismiss = { dialog = null },
             onDraw = { dialog = ViewerDialog.Draw(d.initials) },
             onPhoto = { camera -> signFromPhoto(d.initials, camera) },
-            onPick = { f ->
+            onPick = { saved ->
                 dialog = null
+                val f = keepCopy(saved)
                 val bmp = vs.image(f) ?: return@SignatureSheet
                 val page = vs.currentPage
                 val s = session.doc.pageSizes[page]
@@ -736,8 +744,9 @@ private fun BarButton(label: String, icon: ImageVector, selected: Boolean = fals
     Column(
         Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp)
-            .width(66.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp)
+            // At least this wide, wider when a label needs it, never cut off.
+            .widthIn(min = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
@@ -780,7 +789,7 @@ private fun CommentBar(vs: ViewerState) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             ColorDots(PEN_COLORS, vs.penColor) { vs.penColor = it }
             Spacer(Modifier.width(12.dp))
-            Slider(value = vs.penWidth, onValueChange = { vs.penWidth = it }, valueRange = 0.5f..8f, modifier = Modifier.weight(1f))
+            Slider(value = vs.penWidth, onValueChange = { vs.penWidth = it }, valueRange = 0.5f..8f, modifier = Modifier.weight(1f).semantics { contentDescription = "Pen width" })
         }
     } else if (t == Tool.HIGHLIGHT || t == Tool.MARKER) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {

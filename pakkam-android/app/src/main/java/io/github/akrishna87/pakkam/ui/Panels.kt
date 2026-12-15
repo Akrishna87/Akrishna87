@@ -175,8 +175,10 @@ fun Thumbnail(session: DocSession, page: Int, selected: Boolean = false, rotatio
     var bmp by remember(page, session.version) { mutableStateOf<Bitmap?>(session.bitmaps.get(page, THUMB_WIDTH)) }
     LaunchedEffect(page, session.version) {
         if (bmp != null) return@LaunchedEffect
-        val h = (THUMB_WIDTH / aspect).toInt().coerceAtLeast(1)
-        session.doc.render(page, THUMB_WIDTH, h)?.let {
+        val h = (THUMB_WIDTH / aspect).toInt().coerceAtLeast(1).coerceAtMost(THUMB_WIDTH * 20)
+        val doc = session.doc
+        doc.render(page, THUMB_WIDTH, h)?.let {
+            if (session.doc !== doc) return@LaunchedEffect
             session.bitmaps.put(page, THUMB_WIDTH, it)
             bmp = it
         }

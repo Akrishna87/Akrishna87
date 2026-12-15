@@ -68,6 +68,25 @@ object PdfEditor {
     fun load(file: File, password: String?): PDDocument =
         PDDocument.load(file, password ?: "", MemoryUsageSetting.setupTempFileOnly())
 
+    /**
+     * Saves [doc], keeping the lock of a password-protected file. PDFBox refuses to save an
+     * encrypted document unless it is told what to do with the encryption.
+     */
+    fun save(doc: PDDocument, password: String?, out: File) {
+        if (doc.isEncrypted) {
+            val perms = com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission(doc.currentAccessPermission.permissionBytes)
+            if (password.isNullOrEmpty() && perms.isOwnerPermission) {
+                doc.isAllSecurityToBeRemoved = true
+            } else {
+                val owner = java.util.UUID.randomUUID().toString()
+                val policy = com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(owner, password ?: "", perms)
+                policy.encryptionKeyLength = 128
+                doc.protect(policy)
+            }
+        }
+        doc.save(out)
+    }
+
     /** Writes [edits] into a copy of [src] at [out]. */
     fun applyEdits(src: File, password: String?, edits: List<Edit>, out: File) {
         load(src, password).use { doc ->
@@ -88,7 +107,7 @@ object PdfEditor {
                     is DeleteAnnotEdit -> Unit
                 }
             }
-            doc.save(out)
+            save(doc, password, out)
         }
     }
 
@@ -426,7 +445,7 @@ object PdfEditor {
                     failed += name
                 }
             }
-            doc.save(out)
+            save(doc, password, out)
         }
         return failed
     }
@@ -452,9 +471,15 @@ object PdfEditor {
                             continue
                         }
                         if (a.subtype == "Popup" || a.isHidden || a.isNoView) continue
-                        val ap = a.normalAppearanceStream ?: continue
-                        val rect = a.rectangle ?: continue
-                        val bbox = ap.bBox ?: continue
+                        if (a.normalAppearanceStream == null) runCatching { a.constructAppearances(doc) }
+                        val ap = a.normalAppearanceStream
+                        val rect = a.rectangle
+                        val bbox = ap?.bBox
+                        if (ap == null || rect == null || bbox == null) {
+                            // Nothing to paint: keep the annotation rather than silently losing it.
+                            keep += a
+                            continue
+                        }
                         val m = ap.matrix
                         // Where the appearance's box lands after its own matrix…
                         val corners = listOf(
@@ -479,7 +504,7 @@ object PdfEditor {
                 }
                 page.annotations = keep
             }
-            doc.save(out)
+            save(doc, password, out)
         }
     }
 

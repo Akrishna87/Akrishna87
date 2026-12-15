@@ -44,9 +44,17 @@ class Dictionary(private val context: Context) {
                 context.assets.open(ASSET).use { input -> tmp.outputStream().use { input.copyTo(it) } }
             } catch (e: FileNotFoundException) {
                 missing = true
+                tmp.delete()
+                return null
+            } catch (e: java.io.IOException) {
+                // Usually a full disk: try again next time rather than opening half a database.
+                tmp.delete()
                 return null
             }
-            tmp.renameTo(file)
+            if (!tmp.renameTo(file)) {
+                tmp.delete()
+                return null
+            }
         }
         return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).also { db = it }
     }

@@ -76,6 +76,8 @@ object PdfTools {
             docs += doc
             for ((f, pw) in extras) docs += load(f, pw)
             val used = HashSet<Pair<Int, Int>>()
+            // Rotation each page had before any entry turned it, so copies of a turned page start from the original.
+            val baseRot = HashMap<Pair<Int, Int>, Int>()
             val pages = ArrayList<PDPage>()
             for (e in entries) {
                 val page: PDPage = when {
@@ -86,20 +88,23 @@ object PdfTools {
                     e.source == 0 -> {
                         val orig = doc.getPage(e.pageIndex)
                         pushDownInherited(orig)
+                        baseRot.getOrPut(0 to e.pageIndex) { orig.rotation }
                         // The same page twice needs its own page dictionary (contents stay shared).
                         if (used.add(0 to e.pageIndex)) orig else copyPage(orig)
                     }
                     else -> {
                         val other = docs[e.source].getPage(e.pageIndex)
                         pushDownInherited(other)
+                        baseRot.getOrPut(e.source to e.pageIndex) { other.rotation }
                         copyPage(other)
                     }
                 }
-                if (e.rotation != 0) page.rotation = ((page.rotation + e.rotation) % 360 + 360) % 360
+                val base = if (e.source == PageEntry.BLANK) 0 else baseRot[e.source to e.pageIndex] ?: 0
+                page.rotation = ((base + e.rotation) % 360 + 360) % 360
                 pages += page
             }
             setPages(doc, pages)
-            doc.save(out)
+            PdfEditor.save(doc, password, out)
         } finally {
             docs.forEach { runCatching { it.close() } }
         }
@@ -247,7 +252,7 @@ object PdfTools {
                 val res = page.resources ?: continue
                 changed += compressResources(doc, res, seen, level, 0)
             }
-            doc.save(out)
+            PdfEditor.save(doc, password, out)
         }
         return CompressResult(src.length(), out.length(), changed)
     }
@@ -372,7 +377,7 @@ object PdfTools {
                     cs.endText()
                 }
             }
-            doc.save(out)
+            PdfEditor.save(doc, password, out)
         }
     }
 
@@ -415,7 +420,7 @@ object PdfTools {
                     cs.endText()
                 }
             }
-            doc.save(out)
+            PdfEditor.save(doc, password, out)
         }
     }
 
@@ -464,7 +469,7 @@ object PdfTools {
             values["Subject"]?.let { i.subject = it.ifBlank { null } }
             values["Keywords"]?.let { i.keywords = it.ifBlank { null } }
             i.modificationDate = Calendar.getInstance()
-            doc.save(out)
+            PdfEditor.save(doc, password, out)
         }
     }
 

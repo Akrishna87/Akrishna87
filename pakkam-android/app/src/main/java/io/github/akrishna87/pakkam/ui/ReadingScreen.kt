@@ -516,15 +516,23 @@ fun ReadingScreen(vm: AppViewModel, session: DocSession) {
                     val scroller = rememberLazyListState(initialFirstVisibleItemIndex = b.pageAt(offset))
                     val current = (if (style.scroll) scroller.firstVisibleItemIndex else pager.currentPage).coerceIn(0, b.pages.lastIndex)
                     val settled = if (style.scroll) (if (scroller.isScrollInProgress) -1 else scroller.firstVisibleItemIndex) else pager.settledPage
+                    // The page first shown after a new layout only contains the saved place: keep the exact
+                    // place, or every change of text size would creep back towards the page start.
+                    val firstPage = remember { b.pageAt(offset) }
+                    var moved by remember { mutableStateOf(false) }
                     LaunchedEffect(settled) {
                         if (settled < 0) return@LaunchedEffect
-                        offset = b.pages.getOrNull(settled)?.startOffset ?: 0
                         pdfPage = b.pdfPageOf(settled)
+                        if (!moved && settled == firstPage) return@LaunchedEffect
+                        moved = true
+                        offset = b.pages.getOrNull(settled)?.startOffset ?: 0
                         vm.settings.setReadPosition(uriKey, offset)
                     }
                     fun goTo(page: Int) {
                         scope.launch { if (style.scroll) scroller.scrollToItem(page) else pager.scrollToPage(page) }
                     }
+                    // A new layout renumbers the pages: stop reading aloud rather than read the wrong page.
+                    DisposableEffect(Unit) { onDispose { readAloud?.stop() } }
                     // Reading aloud goes on to the next page and turns to it.
                     SideEffect {
                         pageDone[0] = { done ->

@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -134,7 +135,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Opens a document, asking for its password when needed, then shows it (or a tool for it). */
-    fun open(uri: Uri, tool: ToolKind? = null, password: String? = null, picked: Boolean = false, shared: Boolean = false) {
+    /** A file another app asked to open while the one open here has unsaved changes. */
+    var pendingShared by mutableStateOf<Uri?>(null)
+
+    fun open(uri: Uri, tool: ToolKind? = null, password: String? = null, picked: Boolean = false, shared: Boolean = false, discardOpen: Boolean = false) {
+        // Opening from another app replaces the document here: ask first if it has unsaved work.
+        val current = session
+        if (shared && !discardOpen && current != null && (current.dirty || current.edits.isNotEmpty())) {
+            pendingShared = uri
+            return
+        }
         viewModelScope.launch {
             busy = "Opening…"
             var work: File? = null
@@ -167,7 +177,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         name = name,
                         size = work.length(),
                         pages = doc.pageCount,
-                        lastPage = old?.lastPage?.coerceIn(0, doc.pageCount - 1) ?: 0,
+                        lastPage = old?.lastPage?.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0)) ?: 0,
                         opened = System.currentTimeMillis(),
                         starred = old?.starred ?: false,
                         bookmarks = old?.bookmarks ?: emptyList(),
@@ -186,6 +196,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 launch { s.refreshAnnotations() }
             } catch (e: Exception) {
                 work?.delete()
+                // Fill & Sign from Home was for this file; don't let it carry over to the next one opened.
+                startMode = null
                 android.util.Log.w("Pakkam", "Couldn't open $uri", e)
                 val old = recentsStore.get(uri.toString())
                 if (old != null && uri.scheme == "content" && (e is SecurityException || e is java.io.FileNotFoundException || e.message.orEmpty().contains("content provider", ignoreCase = true))) {
@@ -265,15 +277,50 @@ fun PakkamRoot(vm: AppViewModel) {
             is Screen.Images -> ImagesToPdfScreen(vm, screen.camera)
             Screen.Scan -> ScanScreen(vm)
         }
+        // While something is being saved or worked out, Back waits: leaving would pull the
+        // document out from under the work (and a tool finishing would then close it).
+        BackHandler(enabled = vm.busy != null) {}
 
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))
 
+        vm.pendingShared?.let { incoming ->
+            val current = vm.session
+            AlertDialog(
+                onDismissRequest = { vm.pendingShared = null },
+                title = { Text("Save your changes first?") },
+                text = { Text("“${current?.name ?: "This document"}” has changes that aren't saved. Opening the new file closes it.") },
+                confirmButton = {
+                    if (current != null && current.canWriteBack) {
+                        TextButton(onClick = {
+                            vm.pendingShared = null
+                            vm.task("Saving…", {
+                                current.applyEdits()
+                                withContext(Dispatchers.IO) { Files.writeTo(vm.context, current.workFile, current.uri) }
+                                current.saved()
+                            }) { vm.open(incoming, shared = true) }
+                        }) { Text("Save and open") }
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { vm.pendingShared = null }) { Text("Cancel") }
+                        TextButton(onClick = {
+                            vm.pendingShared = null
+                            vm.open(incoming, shared = true, discardOpen = true)
+                        }) { Text("Don't save") }
+                    }
+                },
+            )
+        }
         vm.busy?.let { BusyCard(it) }
         vm.passwordRequest?.let { req ->
             PasswordDialog(
                 name = req.name,
                 wrong = req.wrong,
-                onDismiss = { vm.passwordRequest = null },
+                onDismiss = {
+                    vm.passwordRequest = null
+                    vm.startMode = null
+                },
                 onSubmit = { pw ->
                     vm.passwordRequest = null
                     vm.open(req.uri, req.tool, pw)
