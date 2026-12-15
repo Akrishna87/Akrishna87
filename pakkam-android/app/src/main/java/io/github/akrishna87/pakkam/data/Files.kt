@@ -71,17 +71,44 @@ object Files {
     fun writeTo(context: Context, file: File, uri: Uri) {
         if (uri.scheme == "file") {
             val target = File(uri.path ?: throw IOException("Bad file link"))
-            // A file someone else put in a folder we own may be read-only to us; replace it instead.
-            if (target.exists() && !target.canWrite()) target.delete()
-            file.copyTo(target, overwrite = true)
+            // Written beside the original first, then swapped in: a full disk or a failed copy
+            // leaves the original as it was instead of half-written or gone.
+            val temp = File(target.parentFile, ".${target.name}.saving")
+            try {
+                file.copyTo(temp, overwrite = true)
+                // A file someone else put in a folder we own may be read-only to us; replace it instead.
+                if (target.exists() && !target.canWrite()) target.delete()
+                if (!temp.renameTo(target)) {
+                    file.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
+            } catch (e: IOException) {
+                temp.delete()
+                throw e
+            }
             return
         }
-        val out = try {
+        try {
             context.contentResolver.openOutputStream(uri, "wt")
         } catch (e: Exception) {
-            context.contentResolver.openOutputStream(uri, "w")
-        } ?: throw IOException("Couldn't write the file")
-        out.use { o -> file.inputStream().use { it.copyTo(o) } }
+            null
+        }?.use { o ->
+            file.inputStream().use { it.copyTo(o) }
+            return
+        }
+        // Some apps' files can't be opened to be replaced ("wt"): write over them and cut off
+        // whatever is left of a longer old file, or the PDF would end with stale bytes.
+        val fd = context.contentResolver.openFileDescriptor(uri, "rw") ?: throw IOException("Couldn't write the file")
+        fd.use {
+            java.io.FileOutputStream(it.fileDescriptor).channel.use { ch ->
+                file.inputStream().channel.use { src ->
+                    ch.position(0)
+                    var at = 0L
+                    while (at < src.size()) at += src.transferTo(at, src.size() - at, ch)
+                    ch.truncate(src.size())
+                }
+            }
+        }
     }
 
     /** Keeps access to a picked document after the app restarts, so it can stay in Recent. */
@@ -112,12 +139,28 @@ object Files {
         val safe = safeName(name)
         var target = File(dir, safe)
         var n = 2
-        while (target.exists() && target.length() != work.length()) {
+        // The same file shared again reuses its copy; a different file with the same name gets its own.
+        while (target.exists() && !sameContent(target, work)) {
             target = File(dir, safe.substringBeforeLast('.') + " ($n)." + safe.substringAfterLast('.', "pdf"))
             n++
         }
         work.copyTo(target, overwrite = true)
         return Uri.fromFile(target)
+    }
+
+    private fun sameContent(a: File, b: File): Boolean {
+        if (a.length() != b.length()) return false
+        fun digest(f: File) = f.inputStream().use { input ->
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+            md.digest()
+        }
+        return digest(a).contentEquals(digest(b))
     }
 
     fun forget(context: Context, uri: Uri) {

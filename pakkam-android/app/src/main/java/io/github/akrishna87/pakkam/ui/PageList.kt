@@ -96,6 +96,7 @@ import kotlin.math.roundToInt
 
 /** Bitmaps wider than this are drawn scaled up rather than rendered, to keep memory in check. */
 private const val MAX_RENDER_WIDTH = 2800
+private const val MAX_RENDER_PIXELS = 12_000_000f
 
 /** What happens when a page is tapped with no tool: follow a link or show/hide the toolbars. */
 interface PageActions {
@@ -235,8 +236,10 @@ private fun PageView(vs: ViewerState, index: Int, actions: PageActions) {
     val version = session.version
     val size = vs.pageSizePx(index)
     val density = LocalDensity.current
-    val renderW = minOf(size.width, MAX_RENDER_WIDTH)
-    val renderH = (renderW.toFloat() * size.height / size.width).roundToInt().coerceAtLeast(1)
+    // Very tall pages (receipts, long scans) would need a bitmap too big for memory: cap the area too.
+    val fullH = size.height.toFloat() / size.width.coerceAtLeast(1)
+    val renderW = minOf(size.width, MAX_RENDER_WIDTH, kotlin.math.sqrt(MAX_RENDER_PIXELS / fullH.coerceAtLeast(0.01f)).toInt()).coerceAtLeast(1)
+    val renderH = (renderW * fullH).roundToInt().coerceAtLeast(1)
 
     var bitmap by remember(index, version) { mutableStateOf(session.bitmaps.any(index)) }
     LaunchedEffect(index, version, renderW) {
@@ -246,6 +249,8 @@ private fun PageView(vs: ViewerState, index: Int, actions: PageActions) {
             return@LaunchedEffect
         }
         val b: Bitmap = doc.render(index, renderW, renderH) ?: return@LaunchedEffect
+        // The document may have been replaced while rendering: don't cache a picture of the old one.
+        if (session.doc !== doc) return@LaunchedEffect
         session.bitmaps.put(index, renderW, b)
         bitmap = b
     }

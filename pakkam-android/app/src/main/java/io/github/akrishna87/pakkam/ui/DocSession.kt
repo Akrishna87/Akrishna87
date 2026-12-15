@@ -135,12 +135,18 @@ class DocSession(
         val out = Files.newWorkFile(app)
         val list = edits.toList()
         withContext(Dispatchers.IO) { PdfEditor.applyEdits(workFile, password, list, out) }
+        // Annotations, stamps and white-out leave the text layer as it was.
+        // Switch files first: if the new file can't be opened, the edits are still pending, not lost.
+        try {
+            replaceWith(out, sameText = true)
+        } catch (e: Exception) {
+            out.delete()
+            throw e
+        }
         // Written into the file now: there is nothing left to undo.
         edits.clear()
         undoSteps.clear()
         redoSteps.clear()
-        // Annotations, stamps and white-out leave the text layer as it was.
-        replaceWith(out, sameText = true)
     }
 
     fun saved(newUri: Uri? = null, newName: String? = null) {

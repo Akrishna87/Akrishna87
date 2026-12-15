@@ -189,7 +189,7 @@ private fun applyTool(vm: AppViewModel, session: DocSession, label: String, done
         session.password = newPassword
         session.replaceWith(out)
     }) {
-        vm.back()
+        if (vm.stack.lastOrNull() is Screen.Tool) vm.back()
         vm.say(done)
     }
 }
@@ -421,7 +421,7 @@ private fun CompressTool(vm: AppViewModel, session: DocSession) {
                 if (r == null) {
                     vm.say("This PDF can't be made noticeably smaller at this setting. Try “Strong”.")
                 } else {
-                    vm.back()
+                    if (vm.stack.lastOrNull() is Screen.Tool) vm.back()
                     val pct = 100 - (r.after * 100 / r.before.coerceAtLeast(1))
                     vm.say("${Files.humanSize(r.before)} → ${Files.humanSize(r.after)} ($pct% smaller). Save to keep it.")
                 }
@@ -778,7 +778,7 @@ private fun FillFormTool(vm: AppViewModel, session: DocSession) {
                 session.replaceWith(out)
                 failed
             }) { failed ->
-                vm.back()
+                if (vm.stack.lastOrNull() is Screen.Tool) vm.back()
                 vm.say(if (failed.isEmpty()) "Form filled in. Save to keep it." else "Filled in, except: ${failed.joinToString()}")
             }
         },

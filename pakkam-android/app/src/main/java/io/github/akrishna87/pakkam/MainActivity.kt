@@ -21,7 +21,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             PakkamTheme { PakkamRoot(vm) }
         }
-        if (savedInstanceState == null) handle(intent)
+        // Not when relaunched from the recent-apps list: that brings back the old "open this"
+        // request, whose permission to read the file has long run out.
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handle(intent)
+        // Working copies left by a closed or killed app.
+        io.github.akrishna87.pakkam.data.Files.cleanWork(this, setOfNotNull(vm.session?.workFile))
     }
 
     override fun onNewIntent(intent: Intent) {

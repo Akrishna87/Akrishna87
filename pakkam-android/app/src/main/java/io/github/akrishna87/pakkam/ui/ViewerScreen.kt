@@ -279,8 +279,14 @@ fun ViewerScreen(vm: AppViewModel, session: DocSession) {
             vm.say("No camera app was found")
         }
     }
+    fun keepCopy(saved: File): File = try {
+        Files.newWorkFile(context, saved.extension.ifEmpty { "png" }).also { saved.copyTo(it, overwrite = true) }
+    } catch (e: java.io.IOException) {
+        saved
+    }
     fun placeSignature(bmp: android.graphics.Bitmap, initials: Boolean) {
-        val f = vm.signatures.add(bmp, initials)
+        // A private copy: deleting the saved signature later must not break this document's edits.
+        val f = keepCopy(vm.signatures.add(bmp, initials))
         val page = vs.currentPage
         val s = session.doc.pageSizes[page]
         vs.placement = imagePlacement(page, bmp.width, bmp.height, s.width, s.height, f, if (initials) "Initials" else "Signature", if (initials) 0.12f else 0.3f)
@@ -356,7 +362,7 @@ fun ViewerScreen(vm: AppViewModel, session: DocSession) {
                                 MenuAction.PRINT -> vm.task("Preparing…", { session.applyEdits() }) { printPdf(context, session.workFile, session.name) }
                                 MenuAction.SAVE_COPY -> saveAs()
                                 MenuAction.INFO -> dialog = ViewerDialog.Info
-                                MenuAction.OPEN_WITH -> openWith(context, session)
+                                MenuAction.OPEN_WITH -> vm.task("Preparing…", { session.applyEdits() }) { openWith(context, session) }
                             }
                         },
                         onTool = { openTool(it) },
@@ -522,8 +528,9 @@ fun ViewerScreen(vm: AppViewModel, session: DocSession) {
             onDismiss = { dialog = null },
             onDraw = { dialog = ViewerDialog.Draw(d.initials) },
             onPhoto = { camera -> signFromPhoto(d.initials, camera) },
-            onPick = { f ->
+            onPick = { saved ->
                 dialog = null
+                val f = keepCopy(saved)
                 val bmp = vs.image(f) ?: return@SignatureSheet
                 val page = vs.currentPage
                 val s = session.doc.pageSizes[page]
