@@ -40,4 +40,4 @@ with `python3 tools/build-content.py`.
 ## RSS relay (`rss-relay/`)
 
 The user deploys it (`npx wrangler deploy`), so say that a change there isn't live until then.
-Keep `ALLOWED_ORIGINS` limited to the reader's own address.
+Keep `ALLOWED_ORIGINS` limited to the reader's own address and `localhost:8000` for testing.
