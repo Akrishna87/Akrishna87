@@ -135,6 +135,7 @@ fun AppDrawer(
                 if (state.feeds.isNotEmpty()) DrawerItem("Manage Feeds", AppIcons.Pencil, false, null) { onClose(); vm.openManage() }
                 DrawerItem("Import OPML", AppIcons.ImportDoc, false, null) { onClose(); onImport() }
                 DrawerItem("Export OPML", AppIcons.ExportDoc, false, null) { onClose(); onExport() }
+                DrawerItem("Settings", AppIcons.Sliders, false, null) { onClose(); vm.openSettings() }
                 Spacer(Modifier.navigationBarsPadding())
             }
         }

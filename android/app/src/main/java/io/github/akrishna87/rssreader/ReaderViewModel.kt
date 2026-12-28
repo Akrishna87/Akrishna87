@@ -15,6 +15,7 @@ import io.github.akrishna87.rssreader.data.Settings
 import io.github.akrishna87.rssreader.data.Snapshot
 import io.github.akrishna87.rssreader.data.Store
 import io.github.akrishna87.rssreader.data.SyncMerge
+import io.github.akrishna87.rssreader.data.AppUpdate
 import io.github.akrishna87.rssreader.data.SAVED_FEED_ID
 import io.github.akrishna87.rssreader.data.oembedUrl
 import io.github.akrishna87.rssreader.data.savedVideo
@@ -95,6 +96,9 @@ data class UiState(
     val collapsed: Set<String> = emptySet(),
     /** Show muted articles in the list (dimmed) instead of hiding them. */
     val showMuted: Boolean = false,
+    /** A newer version of the app that can be downloaded. */
+    val update: AppUpdate? = null,
+    val checkingUpdate: Boolean = false,
 )
 
 enum class SyncStatus { Off, Syncing, Synced, Error }
@@ -119,6 +123,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingOpen: String? = null
     private val saveLock = Mutex()
     private var lastRefresh = 0L
+    private var lastUpdateCheck = 0L
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -427,7 +432,23 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         if (title != null) _messages.tryEmit("Unsubscribed from $title")
     }
 
+    /** Look for a newer build. Automatic checks stay silent; [manual] ones report what they found. */
+    fun checkForUpdate(manual: Boolean = false) {
+        if (_state.value.checkingUpdate || (!manual && now() - lastUpdateCheck < 15 * 60_000)) return
+        lastUpdateCheck = now()
+        _state.update { it.copy(checkingUpdate = true) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { AppUpdate.check(BuildConfig.VERSION_CODE) } }
+            _state.update { it.copy(checkingUpdate = false, update = if (result.isSuccess) result.getOrNull() else it.update) }
+            if (manual) {
+                if (result.isFailure) _messages.tryEmit("Couldn't check for updates")
+                else if (result.getOrNull() == null) _messages.tryEmit("You have the latest version")
+            }
+        }
+    }
+
     fun refreshIfStale() {
+        checkForUpdate()
         syncSoon(500)
         if (System.currentTimeMillis() - lastRefresh > 15 * 60_000) refreshAll(quiet = true)
     }
