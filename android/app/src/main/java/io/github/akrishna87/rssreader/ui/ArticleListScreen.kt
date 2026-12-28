@@ -54,6 +54,7 @@ import io.github.akrishna87.rssreader.data.Article
 import io.github.akrishna87.rssreader.data.Feed
 import io.github.akrishna87.rssreader.data.Export
 import io.github.akrishna87.rssreader.data.Filters
+import io.github.akrishna87.rssreader.data.SAVED_FEED_ID
 
 private const val DAY = 86_400_000L
 
@@ -225,7 +226,7 @@ fun ArticleListScreen(
                         SwipeableArticle(
                             a = a,
                             layout = layout,
-                            feedTitle = feedsById[a.feedId]?.name.orEmpty(),
+                            feedTitle = feedsById[a.feedId]?.name ?: if (a.feedId == SAVED_FEED_ID) "YouTube" else "",
                             showFeed = showFeed,
                             alert = filters.highlightedBy(a),
                             muted = filters.mutedBy(a),

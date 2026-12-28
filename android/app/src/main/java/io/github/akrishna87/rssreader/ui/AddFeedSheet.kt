@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.akrishna87.rssreader.data.normalizeUrl
+import io.github.akrishna87.rssreader.data.youtubeVideoId
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,7 +104,11 @@ fun AddFeedSheet(
                 }
             }
             GroupedSection(
-                footer = if (error == null) "A website address works too, and Vellum finds its feed. YouTube channels, subreddits and GitHub projects work as well." else null,
+                footer = when {
+                    error != null -> null
+                    youtubeVideoId(normalizeUrl(url).orEmpty()) != null -> "A single video is saved to Read Later. A folder name becomes a board."
+                    else -> "A website address works too, and Vellum finds its feed. YouTube channels, subreddits and GitHub projects work as well."
+                },
             ) {
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     AppleTextField(

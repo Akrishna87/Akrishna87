@@ -63,6 +63,7 @@ import coil.request.SuccessResult
 import io.github.akrishna87.rssreader.R
 import io.github.akrishna87.rssreader.data.Article
 import io.github.akrishna87.rssreader.data.Feed
+import io.github.akrishna87.rssreader.data.SAVED_FEED_ID
 import io.github.akrishna87.rssreader.data.resolveUrl
 import io.github.akrishna87.rssreader.hostOf
 import kotlinx.coroutines.CoroutineScope
@@ -138,7 +139,7 @@ fun ArticleScreen(
                 LaunchedEffect(article.id, feed?.fullText) {
                     if (feed?.fullText == true && article.fullHtml.isEmpty()) onLoadFull()
                 }
-                if (article.fullHtml.isEmpty() && article.link.isNotEmpty()) {
+                if (article.fullHtml.isEmpty() && article.link.isNotEmpty() && article.feedId != SAVED_FEED_ID) {
                     Row(
                         Modifier.padding(bottom = 14.dp).clip(RoundedCornerShape(50)).background(apple.tint.copy(alpha = 0.14f))
                             .clickable(enabled = !fullLoading, onClick = onLoadFull).padding(horizontal = 14.dp, vertical = 7.dp),
