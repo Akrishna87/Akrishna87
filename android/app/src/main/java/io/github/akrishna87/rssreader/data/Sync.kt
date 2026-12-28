@@ -66,7 +66,7 @@ object SyncMerge {
             }
         }
         tombs.keys.removeAll { it in feeds || now - tombs.getValue(it) > TOMBSTONE_MAX_AGE }
-        val articlesIn = local.articles.filter { it.feedId in feeds }
+        val articlesIn = local.articles.filter { it.feedId in feeds || it.feedId == SAVED_FEED_ID }
 
         // ---- boards ----
         val boardTs = local.boardTs.toMutableMap()
@@ -94,7 +94,7 @@ object SyncMerge {
                 if (r.ts > la.mod) {
                     articles[id] = la.copy(read = r.read, starred = r.starred, boards = r.boards, highlights = r.highlights, mod = r.ts)
                 }
-            } else if (r.meta != null && r.meta.feedId in feeds && (r.starred || r.boards.isNotEmpty() || r.highlights.isNotEmpty())) {
+            } else if (r.meta != null && (r.meta.feedId in feeds || r.meta.feedId == SAVED_FEED_ID) && (r.starred || r.boards.isNotEmpty() || r.highlights.isNotEmpty())) {
                 val m = r.meta
                 articles[id] = Article(
                     id, m.feedId, m.title, m.link, m.date, m.author, "<p>" + escape(m.snippet) + "</p>", m.snippet, m.thumb.ifEmpty { null },

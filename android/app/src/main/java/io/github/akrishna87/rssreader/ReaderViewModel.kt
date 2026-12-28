@@ -15,6 +15,11 @@ import io.github.akrishna87.rssreader.data.Settings
 import io.github.akrishna87.rssreader.data.Snapshot
 import io.github.akrishna87.rssreader.data.Store
 import io.github.akrishna87.rssreader.data.SyncMerge
+import io.github.akrishna87.rssreader.data.SAVED_FEED_ID
+import io.github.akrishna87.rssreader.data.oembedUrl
+import io.github.akrishna87.rssreader.data.savedVideo
+import io.github.akrishna87.rssreader.data.youtubeVideoId
+import org.json.JSONObject
 import io.github.akrishna87.rssreader.data.mergeArticles
 import io.github.akrishna87.rssreader.data.normalizeUrl
 import io.github.akrishna87.rssreader.data.rewriteKnownUrl
@@ -168,7 +173,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { s ->
                 val have = s.articles.map { it.id }.toHashSet()
                 val feedIds = s.feeds.map { it.id }.toHashSet()
-                val extra = disk.articles.filter { it.id !in have && it.feedId in feedIds }
+                val extra = disk.articles.filter { it.id !in have && (it.feedId in feedIds || it.feedId == SAVED_FEED_ID) }
                 if (extra.isEmpty()) s else s.copy(articles = (s.articles + extra).newestFirst())
             }
         }
@@ -316,6 +321,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     /** Subscribe to [raw] (a feed URL or a website). Returns an error message, or null on success. */
     suspend fun addFeed(raw: String, showFeed: Boolean = true, folder: String = ""): String? {
         val normalized = normalizeUrl(raw) ?: return "That doesn't look like a web address"
+        youtubeVideoId(normalized)?.let { saveVideo(it, showFeed, folder.trim()); return null }
         val url = rewriteKnownUrl(normalized)
         if (_state.value.feeds.any { it.url == url }) return "You're already subscribed to this feed"
         return try {
@@ -339,6 +345,26 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             friendly(e)
         }
+    }
+
+    /** A single video can't be subscribed to, so it goes to Read Later; a folder name becomes a board. */
+    private suspend fun saveVideo(videoId: String, show: Boolean, folder: String) {
+        val info = withContext(Dispatchers.IO) { runCatching { JSONObject(Net.fetch(oembedUrl(videoId))) }.getOrNull() }
+        val now = now()
+        val board = if (folder.isEmpty()) null else _state.value.boards.firstOrNull { it.equals(folder, true) } ?: folder.also { createBoard(it) }
+        val new = savedVideo(videoId, info?.optString("title").orEmpty(), info?.optString("author_name").orEmpty(), now)
+        _state.update { s ->
+            val old = s.articles.firstOrNull { it.id == new.id }
+            val item = (old ?: new).let { a ->
+                a.copy(starred = true, mod = now, boards = if (board == null || board in a.boards) a.boards else a.boards + board)
+            }
+            s.copy(
+                articles = (s.articles.filter { it.id != new.id } + item).newestFirst(),
+                view = if (show) ReaderView.Starred else s.view,
+            )
+        }
+        persist()
+        _messages.tryEmit(if (board == null) "Saved to Read Later" else "Saved to Read Later and $board")
     }
 
     fun setPriority(id: String, on: Boolean) {
