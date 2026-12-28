@@ -8,9 +8,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.akrishna87.rssreader.BuildConfig
 import io.github.akrishna87.rssreader.SyncStatus
+import io.github.akrishna87.rssreader.data.AppUpdate
 import io.github.akrishna87.rssreader.data.Settings
 
 @Composable
@@ -31,6 +34,9 @@ fun SettingsScreen(
     onSignIn: () -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
+    update: AppUpdate?,
+    checkingUpdate: Boolean,
+    onCheckUpdate: () -> Unit,
 ) {
     val apple = LocalApple.current
     val layouts = listOf("magazine" to "Magazine", "cards" to "Cards", "title" to "Title only")
@@ -97,6 +103,23 @@ fun SettingsScreen(
                     showDivider = false,
                     onClick = { onOffline(!settings.offline) },
                     trailing = { AppleSwitch(settings.offline) { onOffline(it) } },
+                )
+            }
+        }
+        item(key = "about") {
+            val context = LocalContext.current
+            GroupedSection(
+                header = "About",
+                footer = if (update != null) "Vellum ${update.versionName} is ready. It installs over this one and keeps your feeds." else null,
+            ) {
+                AppleRow("Version", value = BuildConfig.VERSION_NAME, chevron = false)
+                if (update != null) {
+                    AppleRow("Download ${update.versionName}", titleColor = apple.tint, chevron = false, onClick = { openUpdate(context, update) })
+                }
+                AppleRow(
+                    if (checkingUpdate) "Checking…" else "Check for updates",
+                    titleColor = apple.tint, chevron = false, showDivider = false,
+                    onClick = if (checkingUpdate) null else onCheckUpdate,
                 )
             }
         }

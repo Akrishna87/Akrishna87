@@ -238,8 +238,9 @@ fun ArticleListScreen(
                     }
                 }
             }
+            state.update?.let { UpdateBar(it) }
         }
-        AppleSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        AppleSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (state.update != null) 52.dp else 0.dp))
     }
 }
 

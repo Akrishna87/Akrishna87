@@ -55,6 +55,8 @@ jobs:
           fi
           gradle -p android assembleRelease --no-daemon
           cp android/app/build/outputs/apk/release/app-release.apk rss-reader.apk
+          # The installed app reads this to learn about newer builds.
+          printf '{"versionCode": %s, "versionName": "2.0.%s"}\n' "$VERSION_CODE" "$VERSION_CODE" > version.json
 
       - name: Read signing fingerprint
         id: fp
@@ -78,8 +80,12 @@ jobs:
           tag_name: rss-reader-v2.0.${{ github.run_number }}
           name: RSS Reader for Android 2.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          make_latest: true
-          files: rss-reader.apk
+          # Only builds from main are offered as updates and behind the "latest" link.
+          make_latest: ${{ github.ref == 'refs/heads/main' }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          files: |
+            rss-reader.apk
+            version.json
           body: |
             Install on Android: download **rss-reader.apk** below on your phone, open it, and allow installing from your browser when asked.
             Signing certificate SHA-1 (for Firebase / Google sign-in): `${{ steps.fp.outputs.sha1 }}`

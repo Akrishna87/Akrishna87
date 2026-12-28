@@ -126,6 +126,9 @@ fun ReaderApp(vm: ReaderViewModel) {
                 },
                 onSyncNow = vm::syncNow,
                 onSignOut = vm::signOut,
+                update = state.update,
+                checkingUpdate = state.checkingUpdate,
+                onCheckUpdate = { vm.checkForUpdate(manual = true) },
             )
         }
         state.filtersOpen -> {
