@@ -322,28 +322,6 @@
    }
   ]
  },
- "songgrab": {
-  "about": [
-   "SongGrab saves the audio of a YouTube video as a song on your phone, as an MP3 or an M4A, with the title, artist and cover art filled in, or saves the whole video as an MP4. Songs go into your phone's Music/SongGrab folder, so SongGrab's own player, your other music apps (including Isaialai) and the Files app can all play them, offline. Videos go into Movies/SongGrab, so they also show up in your Gallery or Photos app.",
-   "It's for your own phone and is installed straight from GitHub (sideloaded). It isn't on the Play Store, because Google doesn't allow YouTube downloaders there."
-  ],
-  "features": [],
-  "sha": "b793d7f0907ab2459ee849f668b92e228525013c",
-  "changes": [
-   {
-    "title": "SongGrab: save the whole video too, at 480p, 720p or 1080p",
-    "date": "2026-10-04T13:45:02Z"
-   },
-   {
-    "title": "SongGrab: a shared link closes the full player so its download shows",
-    "date": "2026-10-04T11:17:38Z"
-   },
-   {
-    "title": "SongGrab: save a YouTube link as an MP3 or M4A song on the phone",
-    "date": "2026-10-04T11:05:07Z"
-   }
-  ]
- },
  "mytorrents": {
   "about": [
    "A native Android BitTorrent app. Add a magnet link or a .torrent file and it downloads into Download/Torrents on your phone, where your Files app, gallery and music player can find it."

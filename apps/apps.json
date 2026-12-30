@@ -91,13 +91,16 @@
       "hue": 290
     },
     {
-      "repo": "songgrab",
-      "tag": "songgrab-latest",
-      "apk": "SongGrab.apk",
+      "repo": "Akrishna87",
+      "id": "songgrab",
+      "tag": "saveit-latest",
+      "apk": "SaveIt.apk",
+      "path": "saveit-android",
       "group": "Media",
-      "name": "SongGrab",
-      "tagline": "Saves the audio or video of YouTube videos you're allowed to keep, as MP3, M4A or MP4.",
-      "note": "Use SongGrab.apk. Only use SongGrab-older-phones.apk (under Other downloads) if your phone is very old and the first one won't install.",
+      "name": "SaveIt",
+      "tagline": "Saves the audio or video of posts you're allowed to keep from YouTube, Instagram, Facebook and Threads, as MP3, M4A or MP4.",
+      "about": "SaveIt saves videos from YouTube, Instagram, Facebook, Threads and many other sites on your phone: just the sound as an MP3 or M4A song, or the whole video as an MP4. It was called SongGrab in its first builds; it installs over SongGrab and keeps your list.",
+      "note": "Use SaveIt.apk. Only use SaveIt-older-phones.apk (under Other downloads) if your phone is very old and the first one won't install.",
       "emoji": "🎶",
       "hue": 0
     },
