@@ -1,0 +1,55 @@
+name: TEMP signing key rotation test
+on:
+  push:
+    branches: [claude/project-thread-exymhr]
+    paths: [".github/workflows/tmp-rotation.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 28, 30, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the APKs and sign them with a throwaway key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          get() { for i in $(seq 1 80); do gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "$3" && return; sleep 15; done; exit 1; }
+          get 49588422110 Pakkam-apk old
+          get 41094290038 MyVideos-apk old
+          get 48943529010 SaveIt-apks old
+          get 52768814920 Pakkam-apk plain
+          get 52768814930 MyVideos-apk plain
+          get 52817216509 SaveIt-apks plain
+          mv old/SaveIt-x86_64.apk old/SaveIt.apk; mv plain/SaveIt-x86_64.apk plain/SaveIt.apk
+          git fetch -q --depth 1 origin ccr-73f514de-oh37fx
+          git show FETCH_HEAD:saveit-android/signing/sideload.keystore > saveit.ks
+          export RELEASE_KEYSTORE_PASSWORD=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore t.ks -storetype PKCS12 -alias release -keyalg RSA -keysize 4096 -validity 20000 -dname CN=test -storepass "$RELEASE_KEYSTORE_PASSWORD"
+          export RELEASE_KEYSTORE_B64=$(base64 -w0 t.ks)
+          for n in new1 new2; do
+            cp -r plain $n
+            bash .github/sign-apk.sh pakkam-android/signing/sideload.keystore pakkam $n/Pakkam.apk
+            bash .github/sign-apk.sh video-player-android/signing/sideload.keystore myvideos $n/MyVideos.apk
+            bash .github/sign-apk.sh saveit.ks songgrab $n/SaveIt.apk
+          done
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          script: bash .github/tmp-rotate.sh
