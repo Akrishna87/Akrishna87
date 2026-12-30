@@ -161,6 +161,8 @@ class Store(private val file: File) {
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 }
 
+private const val UNREAD_MAX_AGE = 60L * 86_400_000
+
 /** Merge freshly fetched items into the stored articles for one feed. Returns (all articles, new count). */
 fun mergeArticles(existing: List<Article>, feedId: String, parsed: ParsedFeed, now: Long, maxPerFeed: Int = 300): Pair<List<Article>, Int> {
     val byId = existing.associateBy { it.id }.toMutableMap()
@@ -193,9 +195,9 @@ fun mergeArticles(existing: List<Article>, feedId: String, parsed: ParsedFeed, n
         if (old == null) added++
         byId[id] = fresh
     }
-    // Keep the newest [maxPerFeed] per feed, but never drop unread or saved ones, or ones the feed still
-    // lists (they'd come back as unread on the next refresh).
+    // Keep the newest [maxPerFeed] per feed. Beyond those, drop read articles and ones left unread for 60 days,
+    // but never saved ones, or ones the feed still lists (they'd come back as unread on the next refresh).
     val mine = byId.values.filter { it.feedId == feedId }.sortedByDescending { it.date }
-    mine.drop(maxPerFeed).forEach { if (it.read && !it.kept && it.id !in listed) byId.remove(it.id) }
+    mine.drop(maxPerFeed).forEach { if ((it.read || it.date < now - UNREAD_MAX_AGE) && !it.kept && it.id !in listed) byId.remove(it.id) }
     return byId.values.toList() to added
 }

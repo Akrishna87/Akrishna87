@@ -66,6 +66,20 @@ class DataTest {
         assertEquals(3, mergeArticles(third, "f", ParsedFeed("F", "", listOf(item(10))), 4, maxPerFeed = 3).first.size)
     }
 
+    @Test fun onlyUnsavedArticlesUnreadForSixtyDaysAreDropped() {
+        val day = 86_400_000L
+        val now = 1000 * day
+        fun a(id: String, age: Int) = Article(id, "f", id, "", now - age * day, "", "", "", null)
+        val old = listOf(
+            a("new", 1), a("recent", 59), a("old", 61), a("starred", 90).copy(starred = true), a("board", 91).copy(boards = listOf("b")),
+            a("noted", 92).copy(highlights = listOf(Highlight("x"))), a("other", 93).copy(feedId = "g"),
+        )
+        val empty = ParsedFeed("F", "", emptyList())
+        assertEquals(old.map { it.id } - "old", mergeArticles(old, "f", empty, now, maxPerFeed = 1).first.map { it.id })
+        // Within the newest [maxPerFeed], age doesn't matter.
+        assertEquals(old.size, mergeArticles(old, "f", empty, now).first.size)
+    }
+
     @Test fun dataFromEarlierVersionsLoadsAndSurvivesASave() {
         val file = File(tmp.root, "reader.json")
         file.writeText("""{"version":1,"feeds":[{"id":"f","url":"https://e.com/rss","title":"F"}],"articles":[{"id":"f-1","feedId":"f","title":"T","read":true,"starred":true}]}""")
