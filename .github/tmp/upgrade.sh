@@ -1,6 +1,12 @@
 set -u
 P=io.github.akrishna87.rssreader; mkdir -p out; fail=0
-dump(){ adb shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; adb shell cat /sdcard/d.xml > out/$1.xml; adb exec-out screencap -p > out/$1.png; }
+dump(){
+  for i in 1 2 3 4; do adb shell rm -f /sdcard/d.xml; r=$(adb shell uiautomator dump /sdcard/d.xml 2>&1); adb shell cat /sdcard/d.xml > out/$1.xml 2>/dev/null
+    if grep -q "isn.t responding" out/$1.xml; then echo "  system dialog, dismissing"; tap Wait $1; sleep 5; continue; fi
+    grep -q '<node' out/$1.xml && break; echo "  dump $1: $r"; sleep 3; done
+  adb exec-out screencap -p > out/$1.png
+  echo "SCREEN $1: $(grep -oE '(text|content-desc)="[^"]+"' out/$1.xml | cut -d'"' -f2 | head -25 | tr '\n' '|')"
+}
 tap(){ # tap TEXT FILE : last node with that text or description
   python3 - "$1" out/$2.xml <<'PY' | xargs -r adb shell input tap
 import re,sys
@@ -10,11 +16,12 @@ if m: a,b,c,d=map(int,m[-1]); print((a+c)//2,(b+d)//2)
 PY
 }
 check(){ if grep -q "$2" out/$1.xml; then echo "PASS $3"; else echo "FAIL $3"; fail=1; fi; }
+sleep 30; adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb install old.apk; adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb shell dumpsys package $P | grep -E 'versionCode|versionName'
 adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://hnrss.org/frontpage -n $P/.MainActivity
-sleep 6; dump 1-add; adb shell input keyevent 4; sleep 1; dump 1b-add; tap Add 1b-add; sleep 12; dump 2-old-feed
+sleep 6; dump 1-add; tap Add 1-add; sleep 12; dump 2-old-feed
 check 2-old-feed 'Hacker News' "old version shows the feed"
 adb shell am force-stop $P
 adb install -r new.apk && echo "PASS installs over the previous release" || { echo "FAIL install over"; fail=1; }
