@@ -189,8 +189,16 @@ class PlayerActivity : ComponentActivity() {
             }
         }
 
+        // Brought back by Android (after ending the app, or a font size change): carry on with the
+        // video that was playing, not the one the list was started from.
+        savedInstanceState?.let { intent.putExtra(EXTRA_START, it.getInt(EXTRA_START)).putExtra(EXTRA_FROM_START, false) }
         load(intent)
         handler.post(ticker)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(EXTRA_START, player.currentMediaItemIndex)
     }
 
     override fun onNewIntent(intent: Intent) {
