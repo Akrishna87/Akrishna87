@@ -327,7 +327,7 @@ private fun SwipeableArticle(
         when (layout) {
             "cards" -> ArticleCard(a, source, alert, muted, showNotes, onOpen, onToggleSave)
             "title" -> ArticleTitleRow(a, source, alert, muted, onOpen)
-            else -> ArticleMagazineRow(a, source, alert, muted, showNotes, onOpen, onToggleSave)
+            else -> ArticleMagazineRow(a, source, alert, muted, showNotes, onOpen)
         }
     }
 }
@@ -382,7 +382,7 @@ private fun SavedMark(a: Article) {
 
 @Composable
 private fun ArticleMagazineRow(
-    a: Article, source: String, alert: String?, muted: String?, showNotes: Boolean, onClick: () -> Unit, onToggleSave: () -> Unit,
+    a: Article, source: String, alert: String?, muted: String?, showNotes: Boolean, onClick: () -> Unit,
 ) {
     val apple = LocalApple.current
     Column(Modifier.fillMaxWidth().background(apple.background).clickable(onClick = onClick)) {

@@ -16,10 +16,7 @@ import androidx.compose.ui.unit.dp
 object AppIcons {
     val ChevronLeft = stroke("ChevronLeft", 2.4f, "M15,5L8,12L15,19")
     val ChevronRight = stroke("ChevronRight", 2.2f, "M9.5,6L15.5,12L9.5,18")
-    val ChevronDown = stroke("ChevronDown", 2.2f, "M6,9.5L12,15.5L18,9.5")
     val Plus = stroke("Plus", 2.2f, "M12,5V19M5,12H19")
-    val Star = stroke("Star", 1.8f, STAR)
-    val StarFill = fill("StarFill", STAR)
     val Envelope = stroke("Envelope", 1.8f, "M4.5,6.5H19.5A1.5,1.5 0 0 1 21,8V17A1.5,1.5 0 0 1 19.5,18.5H4.5A1.5,1.5 0 0 1 3,17V8A1.5,1.5 0 0 1 4.5,6.5Z", "M3.5,7.5L12,13.5L20.5,7.5")
     val EnvelopeBadge = stroke("EnvelopeBadge", 1.8f, "M14,6.5H4.5A1.5,1.5 0 0 0 3,8V17A1.5,1.5 0 0 0 4.5,18.5H19.5A1.5,1.5 0 0 0 21,17V11.5", "M3.5,7.5L12,13.5L15,11.4", "M19,4.5A2.5,2.5 0 1 1 18.99,4.5Z")
     val Share = stroke("Share", 1.8f, "M12,3.5V14.5", "M8,7.5L12,3.5L16,7.5", "M8.5,10.5H6.5A1.5,1.5 0 0 0 5,12V19.5A1.5,1.5 0 0 0 6.5,21H17.5A1.5,1.5 0 0 0 19,19.5V12A1.5,1.5 0 0 0 17.5,10.5H15.5")
@@ -34,8 +31,6 @@ object AppIcons {
     val Checkmark = stroke("Checkmark", 2.2f, "M5,12.5L10,17.5L19,7")
     val CheckCircle = stroke("CheckCircle", 1.8f, "M12,3A9,9 0 1 1 11.99,3Z", "M8,12.5L11,15.5L16.5,9.5")
     val Magnifier = stroke("Magnifier", 2f, "M10.5,4A6.5,6.5 0 1 1 10.49,4Z", "M15.5,15.5L20,20")
-    val Ellipsis = stroke("Ellipsis", 1.8f, "M12,3A9,9 0 1 1 11.99,3Z", "M8,12h0.01M12,12h0.01M16,12h0.01")
-    val Refresh = stroke("Refresh", 2f, "M19.5,12A7.5,7.5 0 1 1 17.3,6.7", "M18,3V7H14")
     val ImportDoc = stroke("Import", 1.8f, "M12,4V14.5", "M8,10.5L12,14.5L16,10.5", "M5,16V18.5A1.5,1.5 0 0 0 6.5,20H17.5A1.5,1.5 0 0 0 19,18.5V16")
     val ExportDoc = stroke("Export", 1.8f, "M12,14.5V4", "M8,8L12,4L16,8", "M5,16V18.5A1.5,1.5 0 0 0 6.5,20H17.5A1.5,1.5 0 0 0 19,18.5V16")
     val MinusCircle = fill("MinusCircle", "M12,2.5A9.5,9.5 0 1 1 11.99,2.5ZM7.5,11V13H16.5V11Z")
@@ -52,10 +47,7 @@ object AppIcons {
     val Highlighter = stroke("Highlighter", 1.8f, "M15,4.5L19.5,9L10,18.5H5.5V14Z", "M5,21H19")
     val Sliders = stroke("Sliders", 1.8f, "M4,8H20", "M4,16H20", "M9,5.5V10.5", "M15,13.5V18.5")
     val Bolt = stroke("Bolt", 1.8f, "M13,3L5.5,13.5H11.5L10.5,21L18.5,10H12.5Z")
-    val Layout = stroke("Layout", 1.8f, "M4,5H20V19H4Z", "M4,10H20", "M10,10V19")
     val DotsVertical = stroke("DotsVertical", 3f, "M12,5h0.01M12,12h0.01M12,19h0.01")
-
-    private const val STAR = "M12,3.6L14.5,8.9L20.3,9.6L16,13.6L17.1,19.4L12,16.6L6.9,19.4L8,13.6L3.7,9.6L9.5,8.9Z"
 
     private fun builder(name: String) =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)

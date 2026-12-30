@@ -41,7 +41,6 @@ data class AppleColors(
     val red: Color,
     val green: Color,
     val yellow: Color,
-    val purple: Color,
     val gray: Color,
     val dark: Boolean,
 )
@@ -62,7 +61,6 @@ val LightApple = AppleColors(
     red = Color(0xFFFF3B30),
     green = Color(0xFF34C759),
     yellow = Color(0xFFFFCC00),
-    purple = Color(0xFFAF52DE),
     gray = Color(0xFF8E8E93),
     dark = false,
 )
@@ -83,7 +81,6 @@ val DarkApple = AppleColors(
     red = Color(0xFFFF453A),
     green = Color(0xFF30D158),
     yellow = Color(0xFFFFD60A),
-    purple = Color(0xFFBF5AF2),
     gray = Color(0xFF8E8E93),
     dark = true,
 )
@@ -109,7 +106,6 @@ object AppleType {
     val title3 = style(20, 25, FontWeight.SemiBold, -0.4)
     val headline = style(17, 22, FontWeight.SemiBold, -0.35)
     val body = style(17, 22, FontWeight.Normal, -0.35)
-    val callout = style(16, 21, FontWeight.Normal, -0.3)
     val subheadline = style(15, 20, FontWeight.Normal, -0.2)
     val footnote = style(13, 18, FontWeight.Normal, -0.05)
     val caption1 = style(12, 16, FontWeight.Normal, 0.0)
