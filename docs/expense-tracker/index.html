@@ -841,7 +841,7 @@ function renderTabBar() {
 }
 
 function iconBadge(emoji, tint, size) {
-  var span = el("span", "icon-badge" + (size ? " " + size : "") + (tint ? " tint-" + tint : ""), emoji);
+  var span = el("span", "icon-badge" + (size ? " " + size : "") + (tint ? " tint-" + tint : ""), escapeHtml(emoji));
   return span;
 }
 
@@ -1135,7 +1135,7 @@ function renderAdd() {
     catField.appendChild(el("label", null, "Category (tap one)"));
     var catChips = el("div", "chip-grid");
     state.categories.forEach(function (c) {
-      var chip = el("button", "chip" + (c.id === entryDraft.categoryId ? " active" : ""), c.emoji + " " + escapeHtml(c.name));
+      var chip = el("button", "chip" + (c.id === entryDraft.categoryId ? " active" : ""), escapeHtml(c.emoji + " " + c.name));
       chip.type = "button";
       chip.addEventListener("click", function () { entryDraft.categoryId = c.id; render(); });
       catChips.appendChild(chip);

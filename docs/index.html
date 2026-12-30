@@ -1069,7 +1069,7 @@
       var ul = el("ul");
       entry.items.forEach(function (id) {
         var s = subjectById(id);
-        if (s) ul.appendChild(el("li", null, s.emoji + " " + s.name));
+        if (s) ul.appendChild(el("li", null, escapeHtml(s.emoji + " " + s.name)));
       });
       if (entry.items.length === 0) {
         ul.appendChild(el("li", null, "Nothing selected"));
@@ -1130,7 +1130,7 @@
       var c = el("div", "subject-card" + (selected ? " selected" : ""));
       c.style.setProperty("--tint", TINTS[i % TINTS.length]);
       c.appendChild(el("div", "check", "✓"));
-      c.appendChild(el("span", "emoji", s.emoji));
+      c.appendChild(el("span", "emoji", escapeHtml(s.emoji)));
       c.appendChild(el("span", "name", escapeHtml(s.name)));
       c.addEventListener("click", function () { toggleDraftSubject(s.id); });
       grid.appendChild(c);
@@ -1243,7 +1243,7 @@
       var list = el("div", "parent-summary-list");
       entry.items.forEach(function (id) {
         var s = subjectById(id);
-        if (s) list.appendChild(el("span", null, s.emoji + " " + s.name));
+        if (s) list.appendChild(el("span", null, escapeHtml(s.emoji + " " + s.name)));
       });
       summary.appendChild(list);
       if (entry.note) summary.appendChild(el("div", "parent-note", "📝 " + escapeHtml(entry.note)));
@@ -1356,7 +1356,7 @@
     var dayPlan = state.weeklyPlan[selectedDay] || [];
     state.subjects.forEach(function (s) {
       var on = dayPlan.indexOf(s.id) >= 0;
-      var chip = el("span", "subject-mini" + (on ? " on" : ""), s.emoji + " " + escapeHtml(s.name));
+      var chip = el("span", "subject-mini" + (on ? " on" : ""), escapeHtml(s.emoji + " " + s.name));
       chip.addEventListener("click", function () { toggleWeeklyPlanSubject(selectedDay, s.id); });
       planList.appendChild(chip);
     });
@@ -1399,7 +1399,7 @@
         subList.appendChild(editForm);
         return;
       }
-      var chip = el("span", "subject-mini on", s.emoji + " " + escapeHtml(s.name));
+      var chip = el("span", "subject-mini on", escapeHtml(s.emoji + " " + s.name));
       var editIcon = el("span", "edit", "✏️");
       editIcon.addEventListener("click", function (ev) {
         ev.stopPropagation();
@@ -1467,7 +1467,7 @@
           return s ? s.emoji + " " + s.name : null;
         }).filter(Boolean).join("  ");
         item.appendChild(el("div", "hdate", formatLong(dd)));
-        item.appendChild(el("div", null, names || "Nothing selected"));
+        item.appendChild(el("div", null, escapeHtml(names || "Nothing selected")));
         if (e.note) item.appendChild(el("div", "hnote", "📝 " + escapeHtml(e.note)));
         histCard.appendChild(item);
       });
