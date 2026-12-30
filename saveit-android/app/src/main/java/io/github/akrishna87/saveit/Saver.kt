@@ -108,5 +108,7 @@ object Saver {
             .replace(Regex("\\s+"), " ")
             .trim().trim('.')
             .take(120)
+            // Android 8 and 9 allow 255 bytes; Tamil letters take 3 each. Leaves room for " (n)" and the ending.
+            .let { var t = it; while (t.toByteArray().size > 240) t = t.dropLast(1); t }
             .ifEmpty { "Song" }
 }

@@ -67,7 +67,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private inner class SessionCallback : MediaSession.Callback {
-        /** Controllers send only the song's id; fill in the file and tags here. */
+        /** Controllers send only the song's id; fill in the file and tags here. Anything else (other apps can connect too) is left out. */
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -75,7 +75,7 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<MutableList<MediaItem>> {
             Library.load(this@PlaybackService)
             val songs = Library.songs.value.associateBy { it.uri }
-            return Futures.immediateFuture(mediaItems.map { item -> songs[item.mediaId]?.let(::mediaItem) ?: item }.toMutableList())
+            return Futures.immediateFuture(mediaItems.mapNotNull { item -> songs[item.mediaId]?.let(::mediaItem) }.toMutableList())
         }
     }
 }
