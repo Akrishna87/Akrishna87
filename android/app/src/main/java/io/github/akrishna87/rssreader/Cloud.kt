@@ -58,6 +58,8 @@ class Cloud(private val prefs: SharedPreferences) {
             "grant_type=refresh_token&refresh_token=" + URLEncoder.encode(s.refreshToken, "UTF-8"), null, form = true,
         )
         val o = JSONObject(r.body)
+        // Signed out while waiting for the reply: saving now would sign back in.
+        if (session() == null) throw SyncException("Not signed in")
         return save(s.email, o.getString("id_token"), o.optString("refresh_token", s.refreshToken), o.optString("expires_in", "3600").toLong())
     }
 

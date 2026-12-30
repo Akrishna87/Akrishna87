@@ -13,6 +13,7 @@ on:
 permissions:
   contents: write
 
+# Actions from outside GitHub are pinned to a commit: they run next to the signing key and can publish releases.
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,12 +34,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           # The action's default list includes the long-removed "tools" package.
           packages: "platform-tools platforms;android-34 build-tools;34.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: "8.9"
 
@@ -53,7 +54,7 @@ jobs:
             echo "::error::ANDROID_KEYSTORE_PASSWORD doesn't unlock android/app/release.p12 (secret is ${#ANDROID_KEYSTORE_PASSWORD} characters; it should be 32). Re-enter it under Settings → Secrets and variables → Actions."
             exit 1
           fi
-          gradle -p android assembleRelease --no-daemon
+          gradle -p android testReleaseUnitTest assembleRelease --no-daemon
           cp android/app/build/outputs/apk/release/app-release.apk rss-reader.apk
           # The installed app reads this to learn about newer builds.
           printf '{"versionCode": %s, "versionName": "2.0.%s"}\n' "$VERSION_CODE" "$VERSION_CODE" > version.json
@@ -75,7 +76,7 @@ jobs:
           path: rss-reader.apk
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: rss-reader-v2.0.${{ github.run_number }}
           name: RSS Reader for Android 2.0.${{ github.run_number }}
