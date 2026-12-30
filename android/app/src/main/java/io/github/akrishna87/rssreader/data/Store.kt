@@ -3,6 +3,7 @@ package io.github.akrishna87.rssreader.data
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 data class Snapshot(
     val feeds: List<Feed> = emptyList(),
@@ -135,7 +136,10 @@ class Store(private val file: File) {
         })
         // Write to a temp file then swap, so a crash mid-write can't corrupt the data.
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(o.toString())
+        FileOutputStream(tmp).use {
+            it.write(o.toString().toByteArray())
+            it.fd.sync()
+        }
         if (!tmp.renameTo(file)) {
             file.delete()
             tmp.renameTo(file)
@@ -161,9 +165,11 @@ class Store(private val file: File) {
 fun mergeArticles(existing: List<Article>, feedId: String, parsed: ParsedFeed, now: Long, maxPerFeed: Int = 300): Pair<List<Article>, Int> {
     val byId = existing.associateBy { it.id }.toMutableMap()
     var added = 0
+    val listed = HashSet<String>()
     parsed.items.forEachIndexed { index, p ->
         val key = p.guid.ifEmpty { p.link.ifEmpty { p.title + "|" + p.date } }
         val id = feedId + "-" + stableId(key)
+        listed.add(id)
         val content = p.contentHtml.take(200_000)
         val old = byId[id]
         val fresh = Article(
@@ -187,8 +193,9 @@ fun mergeArticles(existing: List<Article>, feedId: String, parsed: ParsedFeed, n
         if (old == null) added++
         byId[id] = fresh
     }
-    // Keep the newest [maxPerFeed] per feed, but never drop unread or saved ones.
+    // Keep the newest [maxPerFeed] per feed, but never drop unread or saved ones, or ones the feed still
+    // lists (they'd come back as unread on the next refresh).
     val mine = byId.values.filter { it.feedId == feedId }.sortedByDescending { it.date }
-    mine.drop(maxPerFeed).forEach { if (it.read && !it.kept) byId.remove(it.id) }
+    mine.drop(maxPerFeed).forEach { if (it.read && !it.kept && it.id !in listed) byId.remove(it.id) }
     return byId.values.toList() to added
 }

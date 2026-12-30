@@ -92,10 +92,12 @@ object FeedParser {
                     val type = parser.getAttributeValue(null, "type") ?: ""
                     if (type.startsWith("image/")) it.thumb = it.thumb ?: parser.getAttributeValue(null, "url")
                 }
-                ns == NS_CONTENT && name == "encoded" -> it.content = readContent(parser)
+                ns == NS_CONTENT && name == "encoded" -> it.content = readContent(parser).ifBlank { it.content }
                 ns == NS_DC && name == "creator" -> it.author = it.author.ifEmpty { htmlToText(readContent(parser)) }
                 ns == NS_DC && name == "date" -> it.date = it.date.ifEmpty { readContent(parser) }
                 !plain -> {}
+                // The feed an entry was taken from has its own title, id and dates; they aren't the entry's.
+                name == "source" -> readContent(parser)
                 name == "title" -> it.title = htmlToText(readContent(parser))
                 name == "link" -> {
                     val href = parser.getAttributeValue(null, "href")
@@ -118,7 +120,7 @@ object FeedParser {
                     val c = readContent(parser)
                     if (it.content.isEmpty()) it.content = c
                 }
-                name == "content" -> it.content = readContent(parser)
+                name == "content" -> it.content = readContent(parser).ifBlank { it.content }
                 name == "name" && it.author.isEmpty() -> it.author = htmlToText(readContent(parser))
                 name == "author" && !atom -> it.author = it.author.ifEmpty { htmlToText(readContent(parser)) }
             }
