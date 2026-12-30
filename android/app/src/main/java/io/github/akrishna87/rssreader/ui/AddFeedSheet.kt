@@ -57,7 +57,7 @@ fun AddFeedSheet(
     val apple = LocalApple.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var url by remember { mutableStateOf(initial) }
+    var url by remember(initial) { mutableStateOf(initial) }
     var folder by remember { mutableStateOf(initialFolder) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }

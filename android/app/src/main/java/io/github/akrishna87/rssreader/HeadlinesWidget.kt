@@ -11,10 +11,15 @@ import android.widget.RemoteViews
 import io.github.akrishna87.rssreader.data.Filters
 import io.github.akrishna87.rssreader.data.Store
 import java.io.File
+import kotlin.concurrent.thread
 
 /** Home-screen widget: the latest unread headlines. Tapping one opens it in the app. */
 class HeadlinesWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = render(context, manager, ids)
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        // Reading a large library takes too long for the main thread.
+        val pending = goAsync()
+        thread { try { render(context, manager, ids) } finally { pending.finish() } }
+    }
 
     companion object {
         private val ROWS = intArrayOf(R.id.w_item1, R.id.w_item2, R.id.w_item3, R.id.w_item4, R.id.w_item5)

@@ -119,7 +119,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private val cloud = Cloud(app.getSharedPreferences("sync", 0))
     private val syncLock = Mutex()
     private var syncJob: Job? = null
-    /** An article to open once the data has loaded (from a notification or the widget). */
+    /** An article to open once it has loaded from disk (from a notification or the widget). */
     private var pendingOpen: String? = null
     private val saveLock = Mutex()
     private var lastRefresh = 0L
@@ -148,8 +148,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             RefreshWorker.schedule(app, snap.settings.refreshHours)
-            pendingOpen?.let { openFromOutside(it) }
-            pendingOpen = null
+            openPending()
             refreshIfStale()
             syncSoon(0)
         }
@@ -166,7 +165,13 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openFromOutside(id: String) {
-        if (!_state.value.loaded) { pendingOpen = id; return }
+        // The background worker may have saved it after the app last loaded; reloadFromDisk opens it then.
+        if (_state.value.articles.any { it.id == id }) openArticle(id) else pendingOpen = id
+    }
+
+    private fun openPending() {
+        val id = pendingOpen ?: return
+        pendingOpen = null
         if (_state.value.articles.any { it.id == id }) openArticle(id)
     }
 
@@ -181,6 +186,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 val extra = disk.articles.filter { it.id !in have && (it.feedId in feedIds || it.feedId == SAVED_FEED_ID) }
                 if (extra.isEmpty()) s else s.copy(articles = (s.articles + extra).newestFirst())
             }
+            openPending()
         }
     }
 
@@ -338,7 +344,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             val merged = withContext(Dispatchers.Default) { mergeArticles(_state.value.articles, id, parsed, now).first }
             _state.update { s ->
                 s.copy(
-                    feeds = s.feeds + feed,
+                    // Two addresses added at once can lead to the same feed.
+                    feeds = if (s.feeds.any { it.id == id }) s.feeds else s.feeds + feed,
                     // Keep anything that changed while we were merging.
                     articles = (merged.filter { it.feedId == id } + s.articles.filter { it.feedId != id }).newestFirst(),
                     view = if (showFeed) ReaderView.OneFeed(id) else s.view,
@@ -372,11 +379,6 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         _messages.tryEmit(if (board == null) "Saved to Read Later" else "Saved to Read Later and $board")
     }
 
-    fun setPriority(id: String, on: Boolean) {
-        _state.update { s -> s.copy(feeds = s.feeds.map { if (it.id == id) it.copy(priority = on, ts = now()) else it }) }
-        persist()
-    }
-
     /** Fetch the article's web page and keep its full text, for feeds that only send a snippet. */
     fun loadFullText(id: String, quiet: Boolean = false) {
         val a = _state.value.articles.firstOrNull { it.id == id } ?: return
@@ -396,11 +398,6 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (html != null) persist() else if (!quiet) _messages.tryEmit("Couldn't get the full article from that page")
         }
-    }
-
-    fun setFullText(id: String, on: Boolean) {
-        _state.update { s -> s.copy(feeds = s.feeds.map { if (it.id == id) it.copy(fullText = on, ts = now()) else it }) }
-        persist()
     }
 
     /** Rename and/or move a feed to a folder (blank folder = no folder). */
@@ -502,6 +499,9 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 val fresh = s.articles.filter { it.id !in beforeIds && !it.read }
                 if (fresh.isNotEmpty()) withContext(Dispatchers.IO) { Prefetch.images(getApplication(), fresh) }
             }
+            // Feeds imported or synced in while this was running haven't been fetched yet.
+            val asked = feeds.map { it.id }.toHashSet()
+            if (_state.value.feeds.any { it.lastFetched == 0L && it.id !in asked }) refreshAll(quiet = true)
         }
     }
 
@@ -526,9 +526,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun persist() {
         viewModelScope.launch(Dispatchers.IO) {
-            saveLock.withLock {
-                val s = _state.value
-                store.save(s.toSnapshot())
+            try {
+                persistNow()
+            } catch (e: IOException) {
+                _messages.tryEmit("Couldn't save. The phone's storage may be full")
+                return@launch
             }
             HeadlinesWidget.updateAll(getApplication())
         }
@@ -569,7 +571,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                         val ok = !needsPush || cloud.push(json!!, remote.updateTime)
                         if (ok) {
                             val added = _state.value.feeds.any { it.id !in before }
-                            _state.update { it.copy(syncStatus = SyncStatus.Synced, lastSync = now()) }
+                            _state.update { it.copy(syncStatus = if (it.syncEmail == null) SyncStatus.Off else SyncStatus.Synced, lastSync = now()) }
                             persistNow()
                             if (added) refreshAll(quiet = true)
                             break
@@ -578,7 +580,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 } catch (e: Exception) {
                     val msg = if (e is UnknownHostException || e is SocketTimeoutException) "Can't reach the sync service. Are you offline?" else e.message ?: "Sync failed"
-                    _state.update { it.copy(syncStatus = SyncStatus.Error, syncError = msg) }
+                    _state.update { if (it.syncEmail == null) it else it.copy(syncStatus = SyncStatus.Error, syncError = msg) }
                 }
             }
         }

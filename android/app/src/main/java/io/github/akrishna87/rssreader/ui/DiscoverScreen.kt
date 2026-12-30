@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +52,7 @@ import io.github.akrishna87.rssreader.data.FeedSearch
 import io.github.akrishna87.rssreader.data.Net
 import io.github.akrishna87.rssreader.data.ParsedFeed
 import io.github.akrishna87.rssreader.data.stableId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,7 +116,11 @@ fun DiscoverScreen(
         delay(450)
         runCatching { withContext(Dispatchers.IO) { FeedSearch.search(q) } }
             .onSuccess { list -> found = list.map { Suggestion(it.name, it.url, it.description, "", FeedSearch.followersLabel(it.followers), "") } }
-            .onFailure { searchFailed = true }
+            .onFailure {
+                // Typing on cancels this search; that's not a failure.
+                if (it is CancellationException) throw it
+                searchFailed = true
+            }
         searching = false
     }
     val looksLikeAddress = q.isNotEmpty() && ' ' !in q && '.' in q
