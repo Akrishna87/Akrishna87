@@ -30,9 +30,8 @@ jobs:
           mv old/SaveIt-x86_64.apk old/SaveIt.apk; mv plain/SaveIt-x86_64.apk plain/SaveIt.apk
           git fetch -q --depth 1 origin ccr-73f514de-oh37fx
           git show FETCH_HEAD:saveit-android/signing/sideload.keystore > saveit.ks
-          export RELEASE_KEYSTORE_PASSWORD=$(openssl rand -hex 16)
-          keytool -genkeypair -keystore t.ks -storetype PKCS12 -alias release -keyalg RSA -keysize 4096 -validity 20000 -dname CN=test -storepass "$RELEASE_KEYSTORE_PASSWORD"
-          export RELEASE_KEYSTORE_B64=$(base64 -w0 t.ks)
+          export RELEASE_KEY_PASSWORD=$(openssl rand -hex 16)
+          bash .github/tmp-make-key.sh .github/release.p12
           for n in new1 new2; do
             cp -r plain $n
             bash .github/sign-apk.sh pakkam-android/signing/sideload.keystore pakkam $n/Pakkam.apk
