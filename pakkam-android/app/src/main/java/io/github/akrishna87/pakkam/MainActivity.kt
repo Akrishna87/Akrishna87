@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import io.github.akrishna87.pakkam.data.EditJson
+import io.github.akrishna87.pakkam.data.Files
 import io.github.akrishna87.pakkam.ui.AppViewModel
 import io.github.akrishna87.pakkam.ui.PakkamRoot
 import io.github.akrishna87.pakkam.ui.PakkamTheme
@@ -24,8 +26,9 @@ class MainActivity : ComponentActivity() {
         // Not when relaunched from the recent-apps list: that brings back the old "open this"
         // request, whose permission to read the file has long run out.
         if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handle(intent)
-        // Working copies left by a closed or killed app.
-        io.github.akrishna87.pakkam.data.Files.cleanWork(this, setOfNotNull(vm.session?.workFile))
+        // Working copies left by a closed or killed app; not those of a document that is still open.
+        val open = vm.session
+        Files.cleanWork(this, setOfNotNull(open?.workFile) + open?.let { EditJson.images(it.history()) }.orEmpty())
     }
 
     override fun onStop() {
@@ -51,6 +54,7 @@ class MainActivity : ComponentActivity() {
             }
             else -> null
         }
-        if (uri != null) vm.open(uri, shared = true)
+        // No other app has business pointing at this app's private files.
+        if (uri != null && !Files.isPrivate(this, uri)) vm.open(uri, shared = true)
     }
 }

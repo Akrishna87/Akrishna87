@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: documents and signatures stay out of cloud backup; moving to a new phone still brings them. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="received/" />
+        <exclude domain="file" path="signatures/" />
+        <exclude domain="file" path="recovery/" />
+    </cloud-backup>
+</data-extraction-rules>

@@ -346,7 +346,10 @@ class ViewerState(
 
     // ---- Geometry ----
 
-    suspend fun geometry(page: Int): PageGeometry = geometries[page] ?: session.doc.geometry(page).also { geometries[page] = it }
+    suspend fun geometry(page: Int): PageGeometry = geometries[page] ?: session.doc.let { doc ->
+        // Not kept when the document was replaced meanwhile.
+        doc.geometry(page).also { if (session.doc === doc) geometries[page] = it }
+    }
 
     suspend fun layout(page: Int): PageTextLayout = layouts[page] ?: session.doc.textLayout(page).also { layouts[page] = it }
 

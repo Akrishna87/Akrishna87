@@ -99,6 +99,10 @@ dependencies {
     implementation("io.legere:pdfiumandroid:1.0.35")
     // PDFBox writes changes: annotations, page edits, merging, passwords, compression.
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // PDFBox asks for Bouncy Castle 1.72, which has known vulnerabilities (CVE-2024-29857, CVE-2024-30171 and others).
+    constraints {
+        for (m in listOf("bcprov", "bcpkix", "bcutil")) implementation("org.bouncycastle:$m-jdk15to18:1.87")
+    }
 
     testImplementation("junit:junit:4.13.2")
 }

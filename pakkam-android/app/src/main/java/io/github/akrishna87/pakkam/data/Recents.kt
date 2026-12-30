@@ -1,6 +1,7 @@
 package io.github.akrishna87.pakkam.data
 
 import android.content.Context
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -16,7 +17,7 @@ data class RecentFile(
 )
 
 /** The documents opened lately, with where the reader stopped and their bookmarks. */
-class Recents(context: Context) {
+class Recents(private val context: Context) {
     private val prefs = context.getSharedPreferences("recents", Context.MODE_PRIVATE)
 
     fun all(): List<RecentFile> {
@@ -37,6 +38,7 @@ class Recents(context: Context) {
         // Starred files are kept however old they are.
         val trimmed = list.filterIndexed { i, f -> f.starred || i < MAX }
         save(trimmed)
+        (list - trimmed.toSet()).forEach { Files.forget(context, Uri.parse(it.uri)) }
     }
 
     fun update(uri: String, change: (RecentFile) -> RecentFile) {
@@ -44,8 +46,6 @@ class Recents(context: Context) {
     }
 
     fun remove(uri: String) = save(all().filter { it.uri != uri })
-
-    fun clear() = save(all().filter { it.starred })
 
     private fun save(list: List<RecentFile>) {
         val arr = JSONArray()

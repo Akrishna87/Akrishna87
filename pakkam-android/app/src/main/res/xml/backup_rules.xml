@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: documents and signatures stay out of backup. -->
+<full-backup-content>
+    <exclude domain="file" path="received/" />
+    <exclude domain="file" path="signatures/" />
+    <exclude domain="file" path="recovery/" />
+</full-backup-content>

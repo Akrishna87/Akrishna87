@@ -57,6 +57,10 @@ object Files {
         return out
     }
 
+    /** A file link into this app's own private storage. */
+    fun isPrivate(context: Context, uri: Uri): Boolean =
+        uri.scheme == "file" && uri.path?.let { File(it).canonicalFile.startsWith(context.dataDir.canonicalFile) } == true
+
     /** Whether the edited file can be saved back over the original. Doesn't change the original. */
     fun canWrite(context: Context, uri: Uri): Boolean {
         if (uri.scheme == "file") return uri.path?.let { File(it).canWrite() || File(it).parentFile?.canWrite() == true } ?: false
@@ -164,6 +168,11 @@ object Files {
     }
 
     fun forget(context: Context, uri: Uri) {
+        // The private copy kept by [keepReceived], if that's what it is.
+        if (uri.scheme == "file") {
+            uri.path?.let { File(it) }?.takeIf { it.parentFile == File(context.filesDir, "received") }?.delete()
+            return
+        }
         try {
             context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         } catch (_: Exception) {
@@ -180,7 +189,14 @@ object Files {
         return androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
     }
 
-    fun safeName(name: String) = name.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_").take(120).ifBlank { "Document.pdf" }
+    /** [name] without characters files can't have, short enough for a file name (255 bytes; Tamil letters take 3 each). */
+    fun safeName(name: String): String {
+        val clean = name.replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_")
+        val ext = clean.substringAfterLast('.', "").takeIf { it.length in 1..5 }?.let { ".$it" }.orEmpty()
+        var base = clean.removeSuffix(ext).take(120)
+        while (base.toByteArray().size > 200) base = base.dropLast(1)
+        return (base + ext).ifBlank { "Document.pdf" }
+    }
 
     fun baseName(name: String) = name.substringBeforeLast('.', name)
 

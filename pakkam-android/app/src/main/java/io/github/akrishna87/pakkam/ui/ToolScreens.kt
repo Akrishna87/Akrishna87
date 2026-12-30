@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -101,7 +100,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -197,8 +195,15 @@ private fun applyTool(vm: AppViewModel, session: DocSession, label: String, done
     vm.task(label, {
         val out = Files.newWorkFile(vm.context)
         withContext(Dispatchers.IO) { work(session.workFile, out) }
+        val oldPassword = session.password
         session.password = newPassword
-        session.replaceWith(out)
+        try {
+            session.replaceWith(out)
+        } catch (e: Exception) {
+            session.password = oldPassword
+            out.delete()
+            throw e
+        }
     }) {
         if (vm.stack.lastOrNull() is Screen.Tool) vm.back()
         vm.say(done)
@@ -650,6 +655,17 @@ private fun SplitTool(vm: AppViewModel, session: DocSession) {
 
 // ---- Export ----
 
+/** Writes an export to a private file first, so a failure doesn't leave half of it in the chosen file. */
+private fun exportTo(context: android.content.Context, uri: Uri, write: (java.io.OutputStream) -> Unit) {
+    val tmp = Files.newWorkFile(context, "tmp")
+    try {
+        tmp.outputStream().use(write)
+        Files.writeTo(context, tmp, uri)
+    } finally {
+        tmp.delete()
+    }
+}
+
 @Composable
 private fun ExportTool(vm: AppViewModel, session: DocSession) {
     val context = LocalContext.current
@@ -661,7 +677,7 @@ private fun ExportTool(vm: AppViewModel, session: DocSession) {
         if (uri == null) return@rememberLauncherForActivityResult
         vm.task("Making the Word document…", {
             withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)?.use { PdfTools.exportDocx(session.workFile, session.password, base, it) } ?: throw java.io.IOException("Couldn't write the file")
+                exportTo(context, uri) { PdfTools.exportDocx(session.workFile, session.password, base, it) }
             }
         }) { vm.say("Saved as a Word document") }
     }
@@ -669,7 +685,7 @@ private fun ExportTool(vm: AppViewModel, session: DocSession) {
         if (uri == null) return@rememberLauncherForActivityResult
         vm.task("Saving the text…", {
             withContext(Dispatchers.IO) {
-                context.contentResolver.openOutputStream(uri)?.use { PdfTools.exportText(session.workFile, session.password, it) } ?: throw java.io.IOException("Couldn't write the file")
+                exportTo(context, uri) { PdfTools.exportText(session.workFile, session.password, it) }
             }
         }) { vm.say("Saved as text") }
     }
@@ -682,10 +698,10 @@ private fun ExportTool(vm: AppViewModel, session: DocSession) {
                 val s = doc.pageSizes[p]
                 val w = (s.width / 72f * dpi).toInt().coerceIn(1, 6000)
                 val h = (s.height / 72f * dpi).toInt().coerceIn(1, 6000)
-                val bmp = doc.render(p, w, h) ?: continue
+                val bmp = doc.render(p, w, h) ?: throw java.io.IOException("Page ${p + 1} couldn't be drawn")
                 withContext(Dispatchers.IO) {
                     val f = dir.createFile(if (jpeg) "image/jpeg" else "image/png", "$base - page ${p + 1}") ?: throw java.io.IOException("Couldn't create a file")
-                    context.contentResolver.openOutputStream(f.uri)?.use { bmp.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 90, it) }
+                    context.contentResolver.openOutputStream(f.uri)?.use { bmp.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 90, it) } ?: throw java.io.IOException("Couldn't write page ${p + 1}")
                 }
                 bmp.recycle()
             }

@@ -340,7 +340,12 @@ private fun saveToDownloads(context: Context, file: File, name: String): Uri {
         }
         val resolver = context.contentResolver
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw java.io.IOException("The PDF couldn't be saved")
-        resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: throw java.io.IOException("The PDF couldn't be saved")
+        try {
+            resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: throw java.io.IOException("The PDF couldn't be saved")
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
         resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         return uri
     }

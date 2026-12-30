@@ -80,7 +80,7 @@ object PdfEditor {
             } else {
                 val owner = java.util.UUID.randomUUID().toString()
                 val policy = com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy(owner, password ?: "", perms)
-                policy.encryptionKeyLength = 128
+                policy.encryptionKeyLength = 256 // AES-256, as in PdfTools.protect; 128 would mean the old RC4
                 doc.protect(policy)
             }
         }

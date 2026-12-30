@@ -70,32 +70,24 @@ class PdfDoc private constructor(
             return@onPdfThread null
         }
         bmp.eraseColor(android.graphics.Color.WHITE)
-        doc.openPage(page).use { p ->
-            p.renderPageBitmap(bmp, 0, 0, width, height, renderAnnot = true)
+        try {
+            doc.openPage(page).use { it.renderPageBitmap(bmp, 0, 0, width, height, renderAnnot = true) }
+            bmp
+        } catch (e: Exception) {
+            null // a damaged page
         }
-        bmp
-    }
-
-    /**
-     * Draws part of a page: the page is laid out at [fullWidth]×[fullHeight] and the window starting
-     * at ([left], [top]) of the bitmap's size is drawn. Used for sharp detail when zoomed in.
-     */
-    suspend fun renderRegion(page: Int, fullWidth: Int, fullHeight: Int, left: Int, top: Int, width: Int, height: Int): Bitmap? = onPdfThread {
-        if (isClosed || page !in 0 until pageCount || width <= 0 || height <= 0) return@onPdfThread null
-        val bmp = try {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        } catch (e: OutOfMemoryError) {
-            return@onPdfThread null
-        }
-        bmp.eraseColor(android.graphics.Color.WHITE)
-        doc.openPage(page).use { p ->
-            p.renderPageBitmap(bmp, -left, -top, fullWidth, fullHeight, renderAnnot = true)
-        }
-        bmp
     }
 
     /** How page space maps to the shown page, for drawing highlights and turning touches into page points. */
-    suspend fun geometry(page: Int): PageGeometry = onPdfThread { geometryNow(page) }
+    suspend fun geometry(page: Int): PageGeometry = onPdfThread {
+        try {
+            geometryNow(page)
+        } catch (e: Exception) {
+            // A damaged page, or a document closed meanwhile: taken as upright.
+            val s = pageSizes.getOrElse(page) { PageSize(612f, 792f) }
+            PageGeometry(1f / s.width, 0f, 0f, -1f / s.height, 0f, 1f, 0)
+        }
+    }
 
     private fun geometryNow(page: Int): PageGeometry {
         geometries[page]?.let { return it }

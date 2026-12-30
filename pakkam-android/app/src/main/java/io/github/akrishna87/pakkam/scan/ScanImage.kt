@@ -326,13 +326,6 @@ object ScanImage {
         return v * (1.15f - 0.15f * v)
     }
 
-    /** For colour: paper turns white, but ink and pictures keep their depth instead of going harsh. */
-    private fun soft(n: Float): Int {
-        val v = ((n - 0.04f) / (0.90f - 0.04f)).coerceIn(0f, 1f)
-        // A gentle curve: lifts the paper to white without crushing darker colours.
-        return (255 * (v * (1.15f - 0.15f * v))).roundToInt().coerceIn(0, 255)
-    }
-
     /**
      * How bright the paper is around each pixel (0–255), so shadows and uneven light can be
      * evened out: a bright percentile in each cell of a grid (ink in a cell doesn't count), smoothed

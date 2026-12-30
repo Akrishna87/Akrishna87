@@ -220,7 +220,7 @@ object PdfTools {
     fun imagesToPdf(images: List<() -> Bitmap?>, paper: PaperSize, marginPt: Float, out: File, onProgress: (Int) -> Unit = {}) {
         PDDocument().use { doc ->
             for ((i, load) in images.withIndex()) {
-                val bmp = load() ?: continue
+                val bmp = load() ?: throw IOException("Picture ${i + 1} couldn't be read")
                 val image = PdfEditor.toPdfImage(doc, bmp)
                 val landscape = bmp.width > bmp.height
                 val (pw, ph) = if (paper == PaperSize.FIT) {
@@ -404,7 +404,7 @@ object PdfTools {
 
     fun pageNumbers(src: File, password: String?, style: NumberStyle, out: File) {
         load(src, password).use { doc ->
-            val total = doc.numberOfPages
+            val total = doc.numberOfPages - if (style.skipFirst) 1 else 0
             val font = PdfEditor.fontFor(doc, style.format.replace("{n}", "0").replace("{total}", "0"))
             for ((i, page) in doc.pages.withIndex()) {
                 if (style.skipFirst && i == 0) continue
