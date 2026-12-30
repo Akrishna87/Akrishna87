@@ -209,14 +209,6 @@ fun GroupedSection(
     }
 }
 
-/** Rounded-square symbol tile, like the icons in iOS Settings. */
-@Composable
-fun SymbolTile(icon: ImageVector, background: Color, size: Dp = 29.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(7.dp)).background(background), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.62f))
-    }
-}
-
 /** A row inside a [GroupedSection]: leading view, title/subtitle, trailing value and chevron. */
 @Composable
 fun AppleRow(

@@ -42,9 +42,6 @@ object Refresher {
         return Outcome(snapshot.copy(feeds = feeds, articles = articles.sortedByDescending { it.date }), fresh, failed)
     }
 
-    fun refresh(snapshot: Snapshot, now: Long, fetch: (String) -> ParsedFeed = { Net.loadFeed(it).second }): Outcome =
-        apply(snapshot, fetchAll(snapshot.feeds, fetch), now)
-
     /** Which of [fresh] deserve a notification under [mode] ("off", "priority" or "all"). */
     fun notifiable(fresh: List<Article>, snapshot: Snapshot, mode: String, now: Long): List<Article> {
         if (mode == "off") return emptyList()
