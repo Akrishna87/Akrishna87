@@ -10,8 +10,10 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.text.Html
 import android.text.Spannable
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
+import android.text.style.URLSpan
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
@@ -293,7 +295,11 @@ private fun HtmlText(html: String, baseUrl: String, textSize: Int, highlights: L
             tv.setLinkTextColor(linkColor)
             if (tv.tag != cleaned) {
                 tv.tag = cleaned
-                tv.text = Html.fromHtml(cleaned, Html.FROM_HTML_MODE_LEGACY, ImageGetter(tv, baseUrl, scope), null).trimEnd()
+                val text = SpannableStringBuilder(Html.fromHtml(cleaned, Html.FROM_HTML_MODE_LEGACY, ImageGetter(tv, baseUrl, scope), null).trimEnd())
+                // Only web links: a feed must not be able to open other apps, and a file: link would crash.
+                text.getSpans(0, text.length, URLSpan::class.java)
+                    .filterNot { it.url.startsWith("http://", true) || it.url.startsWith("https://", true) }.forEach(text::removeSpan)
+                tv.text = text
             }
             applyHighlights(tv, highlights, highlightColor)
         },

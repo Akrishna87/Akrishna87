@@ -13,7 +13,7 @@ object Net {
     fun fetch(url: String): String {
         var current = url
         repeat(7) {
-            val conn = URL(current).openConnection() as HttpURLConnection
+            val conn = URL(current).openConnection() as? HttpURLConnection ?: throw IOException("Not a web address")
             try {
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = 15_000
