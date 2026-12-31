@@ -5,6 +5,8 @@ on:
     paths:
       - "saveit-android/**"
       - ".github/workflows/saveit-apk.yml"
+      - ".github/sign-apk.sh"
+      - ".github/release.p12"
   workflow_dispatch:
 
 permissions:
@@ -26,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
       - name: Unit tests and the APKs
         env:
           VERSION_CODE: ${{ github.run_number }}
@@ -39,6 +41,10 @@ jobs:
           cp "$out/app-armeabi-v7a-release.apk" apks/SaveIt-older-phones.apk
           cp "$out/app-x86_64-release.apk" apks/SaveIt-x86_64.apk
           ls -lh apks
+      - name: Sign with the private key
+        env:
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: bash ../.github/sign-apk.sh signing/sideload.keystore songgrab apks/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SaveIt-apks

@@ -35,21 +35,12 @@ android {
 
     signingConfigs {
         create("release") {
-            // A real keystore can be supplied through CI secrets; otherwise the
-            // sideload key in signing/ is used so every build can update the last.
-            val keystore = System.getenv("SIGNING_KEYSTORE")
-            if (keystore != null && file(keystore).exists()) {
-                storeFile = file(keystore)
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-            } else {
-                storeFile = rootProject.file("signing/sideload.keystore")
-                // The SongGrab-era key: updates must be signed with the same key.
-                storePassword = "songgrab"
-                keyAlias = "songgrab"
-                keyPassword = "songgrab"
-            }
+            // This key is public. CI signs again with the private key (.github/sign-apk.sh), so a build
+            // made here can't update an installed release.
+            storeFile = rootProject.file("signing/sideload.keystore")
+            storePassword = "songgrab"
+            keyAlias = "songgrab"
+            keyPassword = "songgrab"
         }
     }
 
