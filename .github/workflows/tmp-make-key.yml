@@ -1,0 +1,25 @@
+name: Make the private release key
+on:
+  push:
+    branches: [claude/project-thread-exymhr]
+    paths: [".github/workflows/tmp-make-key.yml"]
+permissions:
+  contents: read
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the password and make the locked key
+        env:
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          [ -n "$RELEASE_KEY_PASSWORD" ] || { echo "::error::RESULT missing"; exit 1; }
+          [ "${#RELEASE_KEY_PASSWORD}" -ge 24 ] || { echo "::error::RESULT too short"; exit 1; }
+          [ "$(printf %s "$RELEASE_KEY_PASSWORD" | fold -w1 | sort -u | wc -l)" -ge 10 ] || { echo "::error::RESULT not random enough"; exit 1; }
+          bash .github/tmp-make-key.sh release.p12
+          echo "RESULT key made"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-key-locked
+          path: release.p12
