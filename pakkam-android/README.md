@@ -112,7 +112,9 @@ cd pakkam-android
 ./gradlew assembleRelease
 ```
 
-The release build is signed with `signing/sideload.keystore` so that every build installs as an update
-over the last one. The [workflow](../.github/workflows/pakkam-apk.yml) runs the unit tests, builds the APK,
+A local build is signed with `signing/sideload.keystore`, which is public. The released APK is signed with the
+private key in `.github/release.p12`, locked with the repository secret `RELEASE_KEY_PASSWORD`, and the old key
+vouches for it so that it installs as an update (see `.github/sign-apk.sh`). Phones with a released build refuse a
+local one until the app is uninstalled. Losing that password ends updates. The [workflow](../.github/workflows/pakkam-apk.yml) runs the unit tests, builds the APK,
 runs a smoke test on an Android 14 emulator (opening, search, contents, night mode, Reading mode with its dictionary,
 highlights and notes, highlighting, drawing, signing with a drawn tick and a photographed signature, saving, organizing) and publishes the APK with the test's screenshots.

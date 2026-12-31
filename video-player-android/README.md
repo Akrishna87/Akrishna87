@@ -106,11 +106,9 @@ To build locally instead, open this folder in Android Studio, or run
 
 ### About the signing key
 
-`signing/sideload.keystore` (password `myvideos`) is committed on purpose. It
-lets every build install as an update over the last one, which matters for a
-sideloaded app. Since it's public, it doesn't prove who built the APK. Only
-install builds from this repository's releases. If you ever publish the app
-more widely, make a private key and supply it through the `SIGNING_KEYSTORE`,
-`SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`
-environment variables (for example from GitHub secrets). `app/build.gradle.kts`
-uses them when they're set.
+Released APKs are signed with the private key in `.github/release.p12`, locked
+with the repository secret `RELEASE_KEY_PASSWORD`. Losing that password ends
+updates. `signing/sideload.keystore` (password `myvideos`) is the old, public
+key. It signs local builds, and vouches for the private key so that phones with
+an earlier build accept the update (see `.github/sign-apk.sh`). Phones with a
+released build refuse a local one until the app is uninstalled.

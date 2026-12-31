@@ -5,6 +5,8 @@ on:
     paths:
       - "video-player-android/**"
       - ".github/workflows/video-player-apk.yml"
+      - ".github/sign-apk.sh"
+      - ".github/release.p12"
   workflow_dispatch:
 
 permissions:
@@ -26,13 +28,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
       - name: Build the APK
         env:
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-daemon --stacktrace assembleRelease
       - name: Name the APK
         run: cp app/build/outputs/apk/release/app-release.apk MyVideos.apk
+      - name: Sign with the private key
+        env:
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: bash ../.github/sign-apk.sh signing/sideload.keystore myvideos MyVideos.apk
       - uses: actions/upload-artifact@v4
         with:
           name: MyVideos-apk
